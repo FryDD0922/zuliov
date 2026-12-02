@@ -8,6 +8,8 @@
     <link rel="icon" type="image/png" href="assets/logo.png">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase JavaScript client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <!-- Google Fonts: editorial display, Inter & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -304,6 +306,17 @@
 <body class="h-full flex flex-col antialiased selection:bg-primary-100 selection:text-primary-700 dark:bg-slate-950 dark:text-slate-200">
 
     <script>
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            throw new Error('Supabase JavaScript client failed to load.');
+        }
+
+        window.supabaseClient = window.supabase.createClient(
+            'https://xhcevgzyzyzeaocugnfk.supabase.co',
+            'sb_publishable_hSPuVgJCOzIpPTHS9uoFEw_yoDIHFx6'
+        );
+    </script>
+
+    <script>
         // Internationalization Dictionaries (ES / EN)
         const locales = {
             es: {
@@ -388,6 +401,7 @@
                 browse_repost_project_text: "Proyecto compartido: {title}",
                 browse_repost_event_text: "Evento compartido: {title}",
                 browse_repost_success: "Compartido en el feed de la comunidad.",
+                browse_repost_groups_success: "Reposteado en {count} grupos.",
                 browse_repost_error: "No se pudo republicar este elemento.",
                 browse_repost_modal_title: "Republicar iniciativa",
                 browse_repost_modal_description: "Elige cómo quieres compartir esta iniciativa con la comunidad.",
@@ -404,6 +418,9 @@
                 browse_repost_thoughts_placeholder: "¿Qué te gustaría compartir sobre esta iniciativa?",
                 browse_repost_share_feed: "Compartir en el feed",
                 browse_repost_cancel: "Cancelar",
+                home_feed_repost_target_groups: "Seleccionar grupo(s) de destino",
+                home_feed_repost_select_all_groups: "Seleccionar todos mis grupos",
+                home_feed_repost_select_group_required: "Selecciona al menos un grupo",
                 project_details_title: "Detalles del proyecto",
                 project_funding_status: "Estado de financiación",
                 project_funding_raised_of: "recaudados de",
@@ -587,6 +604,8 @@
                 home_feed_membership_save_error: "No se pudo guardar el cambio de grupo en este dispositivo.",
                 home_feed_create_placeholder: "Comparte un avance, actualización o iniciativa...",
                 home_feed_posting_to: "Publicando en:",
+                home_feed_personal_destination: "Mi feed personal (Público)",
+                home_feed_destination_personal: "PERSONAL",
                 home_feed_change_destination: "Cambiar",
                 home_feed_search_destinations: "Buscar tus grupos u organizaciones...",
                 home_feed_destination_group: "GRUPO",
@@ -599,10 +618,17 @@
                 home_feed_post: "Publicar",
                 home_feed_destination_error: "No se pudo encontrar la comunidad global.",
                 home_feed_post_success: "Tu publicación se añadió a {group}.",
+                home_feed_personal_post_success: "Tu publicación se añadió a tu feed personal.",
                 home_feed_media_preview: "Vista previa de la imagen",
                 home_feed_media_type_error: "Selecciona un archivo de imagen.",
                 home_feed_following_empty: "Aún no sigues grupos u organizaciones con publicaciones en el feed.",
+                home_feed_groups: "Grupos",
+                home_feed_people: "Personas",
+                home_feed_content_filter: "Filtrar contenido del feed",
+                home_feed_people_empty: "Todavía no hay publicaciones personales en el feed.",
+                home_feed_people_following_empty: "Aún no sigues a personas con publicaciones personales en el feed.",
                 home_feed_posted_in: "Publicado en:",
+                profile_activity_personal_post: "Publicación personal pública",
                 home_feed_like: "Me gusta",
                 home_feed_comment: "Comentar",
                 home_feed_share: "Compartir",
@@ -820,6 +846,9 @@
                 register_subtitle: "Únete a una comunidad que hace visible el impacto.",
                 register_first_name: "Nombre",
                 register_last_name: "Apellido",
+                register_handle: "Nombre de usuario (@)",
+                register_handle_required: "El nombre de usuario es obligatorio.",
+                register_handle_taken: "Este @handle ya está en uso por un usuario, grupo, movimiento cívico u organización.",
                 register_organization_name: "Nombre de la organización",
                 register_id: "Registro / Identificación fiscal",
                 register_country: "País",
@@ -954,6 +983,19 @@
                 profile_test_empty_images: "Probar imágenes vacías",
                 profile_follow: "Seguir",
                 profile_following: "Siguiendo",
+                profile_follow_me: "Seguirme",
+                profile_following_title: "Seguidos",
+                profile_following_tab_all: "Todos",
+                profile_following_tab_groups: "Grupos",
+                profile_following_tab_ngos: "ONGs",
+                profile_following_tab_movements: "Movimientos Cívicos",
+                profile_following_tab_people: "Personas",
+                profile_following_type_group: "Grupo",
+                profile_following_type_ngo: "ONG",
+                profile_following_type_movement: "Movimiento Cívico",
+                profile_following_type_person: "Persona",
+                profile_following_unfollow: "Dejar de seguir",
+                profile_following_empty: "No hay elementos en esta categoría.",
                 profile_following_groups: "Grupos que sigo",
                 profile_following_ngos: "ONGs que sigo",
                 profile_following_groups_description: "Grupos que sigues o administras.",
@@ -963,6 +1005,8 @@
                 profile_view_details: "Ver detalles",
                 profile_activity_title: "Publicaciones y Actividad",
                 profile_activity_subtitle: "Publicaciones, aportes y avances que compartes con tu comunidad.",
+                profile_activity_reposted: "↻ Reposteado",
+                profile_activity_quoted: "↻ Publicación citada",
                 profile_post_placeholder: "¿Qué te gustaría compartir?",
                 profile_post_publish: "Publicar",
                 profile_post_support: "Apoyar",
@@ -1107,12 +1151,6 @@
                 group_handle_label: "Nombre código único (@)",
                 group_handle_taken: "Este nombre código ya está en uso",
                 group_handle_required: "El nombre código debe contener letras o números.",
-                profile_handle_label: "Identificador único (@handle)",
-                profile_handle_taken: "Este identificador ya está en uso.",
-                profile_handle_required: "El identificador debe contener letras o números.",
-                profile_handle_save: "Guardar identificador",
-                profile_handle_saved: "Identificador actualizado.",
-                profile_handle_save_error: "No se pudo guardar el identificador.",
                 group_privacy_label: "Privacidad del grupo",
                 group_privacy_open: "Público (Abierto)",
                 group_privacy_private: "Privado (Requiere aprobación)",
@@ -1455,6 +1493,7 @@
                 browse_repost_project_text: "Project shared: {title}",
                 browse_repost_event_text: "Event shared: {title}",
                 browse_repost_success: "Shared to the Community Feed.",
+                browse_repost_groups_success: "Reposted to {count} groups.",
                 browse_repost_error: "Could not repost this item.",
                 browse_repost_modal_title: "Repost initiative",
                 browse_repost_modal_description: "Choose how you would like to share this initiative with the community.",
@@ -1471,6 +1510,9 @@
                 browse_repost_thoughts_placeholder: "What would you like to share about this initiative?",
                 browse_repost_share_feed: "Share to feed",
                 browse_repost_cancel: "Cancel",
+                home_feed_repost_target_groups: "Select target group(s)",
+                home_feed_repost_select_all_groups: "Select all my groups",
+                home_feed_repost_select_group_required: "Select at least one group",
                 project_details_title: "Project Details",
                 project_funding_status: "Funding status",
                 project_funding_raised_of: "raised of",
@@ -1654,6 +1696,8 @@
                 home_feed_membership_save_error: "The group membership change could not be saved on this device.",
                 home_feed_create_placeholder: "Share an update, progress, or community initiative...",
                 home_feed_posting_to: "Posting to:",
+                home_feed_personal_destination: "My Personal Feed (Public)",
+                home_feed_destination_personal: "PERSONAL",
                 home_feed_change_destination: "Change",
                 home_feed_search_destinations: "Search your groups or organizations...",
                 home_feed_destination_group: "GROUP",
@@ -1666,10 +1710,17 @@
                 home_feed_post: "Post",
                 home_feed_destination_error: "The global community could not be found.",
                 home_feed_post_success: "Your post has been added to {group}.",
+                home_feed_personal_post_success: "Your post has been added to your personal feed.",
                 home_feed_media_preview: "Image preview",
                 home_feed_media_type_error: "Select an image file.",
                 home_feed_following_empty: "You are not following any groups or organizations with posts in the feed yet.",
+                home_feed_groups: "Groups",
+                home_feed_people: "People",
+                home_feed_content_filter: "Filter feed content",
+                home_feed_people_empty: "There are no personal posts in the feed yet.",
+                home_feed_people_following_empty: "You are not following any people with personal posts in the feed yet.",
                 home_feed_posted_in: "Posted in:",
+                profile_activity_personal_post: "Public personal post",
                 home_feed_like: "Like",
                 home_feed_comment: "Comment",
                 home_feed_share: "Share",
@@ -1887,6 +1938,9 @@
                 register_subtitle: "Join a community making impact visible.",
                 register_first_name: "First name",
                 register_last_name: "Last name",
+                register_handle: "Username / Handle (@)",
+                register_handle_required: "A username is required.",
+                register_handle_taken: "This @handle is already in use by a user, group, civic movement, or organization.",
                 register_organization_name: "Organization name",
                 register_id: "Registration / Tax ID",
                 register_country: "Country",
@@ -2021,6 +2075,19 @@
                 profile_test_empty_images: "Test Empty Images",
                 profile_follow: "Follow",
                 profile_following: "Following",
+                profile_follow_me: "Follow Me",
+                profile_following_title: "Following",
+                profile_following_tab_all: "All",
+                profile_following_tab_groups: "Groups",
+                profile_following_tab_ngos: "NGOs",
+                profile_following_tab_movements: "Civic Movements",
+                profile_following_tab_people: "People",
+                profile_following_type_group: "Group",
+                profile_following_type_ngo: "NGO",
+                profile_following_type_movement: "Civic Movement",
+                profile_following_type_person: "Person",
+                profile_following_unfollow: "Unfollow",
+                profile_following_empty: "There are no items in this category.",
                 profile_following_groups: "Following Groups",
                 profile_following_ngos: "Following NGOs",
                 profile_following_groups_description: "Groups you follow or manage.",
@@ -2030,6 +2097,8 @@
                 profile_view_details: "View details",
                 profile_activity_title: "Activity & Posts",
                 profile_activity_subtitle: "Posts, contributions, and progress you share with your community.",
+                profile_activity_reposted: "↻ Reposted",
+                profile_activity_quoted: "↻ Quoted post",
                 profile_post_placeholder: "What would you like to share?",
                 profile_post_publish: "Post",
                 profile_post_support: "Support",
@@ -2174,12 +2243,6 @@
                 group_handle_label: "Group Handle / Unique code (@)",
                 group_handle_taken: "This handle is already taken",
                 group_handle_required: "The handle must contain letters or numbers.",
-                profile_handle_label: "Unique identifier (@handle)",
-                profile_handle_taken: "This handle is already taken.",
-                profile_handle_required: "The handle must contain letters or numbers.",
-                profile_handle_save: "Save handle",
-                profile_handle_saved: "Handle updated.",
-                profile_handle_save_error: "The handle could not be saved.",
                 group_privacy_label: "Group privacy",
                 group_privacy_open: "Public (Open)",
                 group_privacy_private: "Private (Approval required)",
@@ -2877,6 +2940,7 @@
             if (document.getElementById('profile-switcher-modal')) renderProfileSwitcherModal();
             if (document.getElementById('profile-groups-modal')) renderProfileGroupsModal();
             if (document.getElementById('profile-manage-modal')) renderProfileManageModal();
+            if (state.activeProfileFollowingModal) renderProfileFollowingModal();
             if (document.getElementById('user-events-modal')) renderUserEventsModal();
             if (document.getElementById('home-feed-activity-modal')) renderHomeFeedActivityModal();
             if (document.getElementById('register-modal')) renderRegisterModal();
@@ -3394,6 +3458,7 @@
         // Global State
         const state = {
             homeFeedTab: 'for-you',
+            homeFeedContentTab: 'groups',
             homeFeedDraft: '',
             homeFeedImagePreviewUrl: null,
             reportedOrganizationIds: [],
@@ -3521,6 +3586,11 @@
             adminReportSelectedGroupId: null,
             profileViewMode: 'owner',
             profileFollowing: false,
+            profileFollowersCount: 142,
+            profileFollowedMovementIds: ['sample_civic_movement'],
+            profileFollowedPeopleIds: ['amara-okezie', 'elena-rostova', 'david-chen'],
+            activeProfileFollowingModal: false,
+            activeProfileFollowingTab: 'all',
             profileConnectionPending: false,
             activeProfileNetworkModal: null,
             activeProfileNetworkPerson: null,
@@ -3541,6 +3611,7 @@
                 groupIds: ['group_cleanwater_community_network', 'group_education', 'group_childhood', 'group_volunteers_latam'],
                 managedGroupIds: ['group_cleanwater_community_network', 'group_childhood']
             },
+            registeredUsers: [],
 
             commentHistory: [
                 {
@@ -3566,15 +3637,25 @@
             profilePosts: [
                 {
                     id: 'profile_post_welcome',
-                    type: 'post',
-                    textEs: locales.es.profile_post_direct_text_es,
-                    textEn: locales.en.profile_post_direct_text_en,
+                    type: 'repost',
+                    textEs: '',
+                    textEn: '',
                     dateTime: '20 ene 2026 · 09:15',
                     likes: 8,
                     reposts: 2,
                     shares: 1,
                     comments: [],
-                    likedByCurrentUser: false
+                    likedByCurrentUser: false,
+                    groupId: 'group_cleanwater_community_network',
+                    repostedPost: {
+                        author: 'Sarah Miller',
+                        handle: '@sarahmiller',
+                        avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
+                        dateTime: '20 ene 2026 · 09:15',
+                        textEs: locales.es.profile_post_direct_text_es,
+                        textEn: locales.en.profile_post_direct_text_en,
+                        groupId: 'group_cleanwater_community_network'
+                    }
                 }
             ],
             activeQuotePostId: null,
@@ -4345,16 +4426,7 @@
         }
 
         function updateHomeFeedDestinationForActiveProfile() {
-            if (currentScreen !== 'home') return;
-            const destinations = getHomeFeedDestinations();
-            const preferredId = state.currentUser.role === 'ngo'
-                ? 'group_cleanwater_official'
-                : (state.currentUser.groupIds || []).find(id => id !== 'group_cleanwater_official');
-            const destination = destinations.find(group => group.id === preferredId)
-                || (state.currentUser.role === 'ngo'
-                    ? destinations[0]
-                    : destinations.find(group => group.id !== 'group_cleanwater_official'));
-            state.homeFeedDestinationId = destination?.id || null;
+            state.homeFeedDestinationId = HOME_FEED_PERSONAL_DESTINATION_ID;
             state.homeFeedDestinationMenuOpen = false;
             state.homeFeedDestinationSearch = '';
         }
@@ -7343,6 +7415,25 @@
             });
         }
 
+        function updateRegistrationHandleField() {
+            const input = document.getElementById('register-handle');
+            const error = document.getElementById('register-handle-error');
+            if (!input || !error) return;
+            input.value = normalizeGroupHandle(input.value);
+            registrationDraft.handle = input.value;
+            const valid = Boolean(input.value);
+            const available = valid && isUniqueHandleAvailable(input.value);
+            const errorMessage = !valid
+                ? t('register_handle_required')
+                : available
+                    ? ''
+                    : t('register_handle_taken');
+            error.textContent = errorMessage;
+            error.classList.toggle('hidden', available);
+            input.setAttribute('aria-invalid', String(!available));
+            input.setCustomValidity(errorMessage);
+        }
+
         function getRegistrationCountryMatches(query) {
             const normalizedQuery = query.trim().toLocaleLowerCase();
             return registrationCountries.filter(country => getRegistrationCountryName(country).toLocaleLowerCase().includes(normalizedQuery));
@@ -7462,6 +7553,10 @@
                         <input class="${fieldClass}" name="lastName" autocomplete="family-name" value="${value('lastName')}" required>
                     </label>
                 </div>
+                <label for="register-handle" class="block text-xs font-semibold text-slate-700">${t('register_handle')}
+                    <input id="register-handle" class="${fieldClass} font-mono" name="handle" autocomplete="username" maxlength="41" placeholder="@sarahmiller" value="${value('handle')}" oninput="updateRegistrationHandleField()" oninvalid="updateRegistrationHandleField()" required aria-describedby="register-handle-error">
+                    <span id="register-handle-error" class="mt-1.5 hidden text-[11px] font-normal text-rose-600" role="alert"></span>
+                </label>
             `;
             document.getElementById('modal-container').innerHTML = `
                 <div id="register-modal" class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm animate-modal-in" role="dialog" aria-modal="true" aria-labelledby="register-modal-title" onclick="closeRegisterModal()">
@@ -7602,6 +7697,14 @@
         function submitRegistration(event) {
             event.preventDefault();
             captureRegistrationDraft();
+            const handle = normalizeGroupHandle(registrationDraft.handle);
+            registrationDraft.handle = handle;
+            if (!handle || !isUniqueHandleAvailable(handle)) {
+                renderRegisterModal();
+                updateRegistrationHandleField();
+                document.getElementById('register-handle')?.focus();
+                return;
+            }
             registrationStep = 2;
             renderRegisterModal();
             document.getElementById('register-avatar-url')?.focus();
@@ -7609,15 +7712,28 @@
 
         function finishRegistration(event) {
             event.preventDefault();
+            const handle = normalizeGroupHandle(registrationDraft.handle);
+            if (!handle || !isUniqueHandleAvailable(handle)) {
+                registrationDraft.handle = handle;
+                registrationStep = 1;
+                renderRegisterModal();
+                updateRegistrationHandleField();
+                document.getElementById('register-handle')?.focus();
+                return;
+            }
             const bio = String(registrationProfileDraft.bio || '').slice(0, 160);
             const email = String(registrationDraft.email || '').trim();
             const firstName = String(registrationDraft.firstName || '').trim();
             const lastName = String(registrationDraft.lastName || '').trim();
             const name = `${firstName} ${lastName}`.trim();
+            if (!state.registeredUsers.some(user => user.id === state.currentUser.id)) {
+                state.registeredUsers.push({ ...state.currentUser });
+            }
             state.currentUser = {
                 ...defaultUserProfile,
                 id: `user_${Date.now()}`,
                 name,
+                handle,
                 role: 'donor',
                 avatar: registrationProfileDraft.avatar || null,
                 coverImage: registrationProfileDraft.coverImage || null,
@@ -7627,6 +7743,9 @@
                 registrationId: '',
                 joinedDate: currentLang === 'es' ? 'Miembro desde hoy' : 'Member since today'
             };
+            state.registeredUsers.push({ ...state.currentUser });
+            state.profilePosts = [];
+            state.commentHistory = [];
             isAuthenticated = true;
             currentScreen = 'profile';
             updateSimulationRoleButtons('donor');
@@ -7712,6 +7831,172 @@
                 ]
             };
             return (entries[type] || []).filter(person => !state.removedProfileIds.includes(person.id));
+        }
+
+        function getProfileFollowingEntries() {
+            const organizations = getNGODirectoryEntries();
+            const groups = getProfileGroups().map(group => ({
+                id: group.id,
+                type: 'groups',
+                name: groupText(group, 'name'),
+                handle: group.handle || normalizeGroupHandle(group.name),
+                image: group.avatar || group.banner,
+                icon: 'fa-people-group',
+                typeKey: 'profile_following_type_group'
+            }));
+            const ngos = ngoData.isFollowing ? [{
+                id: organizations.find(organization => organization.handle === ngoData.handle)?.id || 'ngo_clean_water',
+                type: 'ngos',
+                name: ngoData.name,
+                handle: ngoData.handle,
+                image: ngoData.logoUrl,
+                typeKey: 'profile_following_type_ngo'
+            }] : [];
+            const movements = organizations
+                .filter(organization => organization.categoryKey === 'civic_movement'
+                    && state.profileFollowedMovementIds.includes(organization.id))
+                .map(organization => ({
+                    id: organization.id,
+                    type: 'movements',
+                    name: organization.name,
+                    handle: organization.handle || normalizeGroupHandle(organization.name),
+                    image: typeof organization.logo === 'string'
+                        && (organization.logo.startsWith('https://')
+                            || organization.logo.startsWith('http://')
+                            || organization.logo.startsWith('assets/'))
+                        ? organization.logo
+                        : '',
+                    icon: organization.logo || 'fa-bullhorn',
+                    typeKey: 'profile_following_type_movement'
+                }));
+            const people = getProfileNetworkEntries('connections')
+                .filter(person => state.profileFollowedPeopleIds.includes(person.id))
+                .map(person => ({
+                    id: person.id,
+                    type: 'people',
+                    name: person.name,
+                    handle: person.handle || normalizeGroupHandle(person.name),
+                    image: person.avatar,
+                    typeKey: 'profile_following_type_person'
+                }));
+            return [...groups, ...ngos, ...movements, ...people];
+        }
+
+        let profileFollowingTrigger = null;
+
+        function openProfileFollowingModal() {
+            state.activeProfileFollowingModal = true;
+            state.activeProfileFollowingTab = 'all';
+            profileFollowingTrigger = document.activeElement;
+            renderProfileFollowingModal();
+            document.addEventListener('keydown', handleProfileFollowingModalKeydown);
+            document.getElementById('profile-following-close-button')?.focus();
+        }
+
+        function handleProfileFollowingModalKeydown(event) {
+            if (event.key === 'Escape') closeProfileFollowingModal();
+        }
+
+        function closeProfileFollowingModal(restoreFocus = true) {
+            state.activeProfileFollowingModal = false;
+            document.getElementById('modal-container').innerHTML = '';
+            document.removeEventListener('keydown', handleProfileFollowingModalKeydown);
+            if (restoreFocus && profileFollowingTrigger?.isConnected) profileFollowingTrigger.focus();
+            profileFollowingTrigger = null;
+        }
+
+        function switchProfileFollowingTab(tab) {
+            if (!['all', 'groups', 'ngos', 'movements', 'people'].includes(tab)) return;
+            state.activeProfileFollowingTab = tab;
+            renderProfileFollowingModal();
+        }
+
+        function openFollowedProfileEntity(type, id) {
+            closeProfileFollowingModal(false);
+            if (type === 'groups') {
+                openGroup(id);
+            } else if (type === 'ngos' || type === 'movements') {
+                openNGOProfile(id);
+            } else if (type === 'people') {
+                openProfileNetworkModal('connections');
+                showProfileNetworkPerson(id);
+            }
+        }
+
+        function unfollowProfileFollowingEntry(type, id) {
+            if (type === 'groups') {
+                leaveFollowedProfileGroup(id);
+            } else if (type === 'ngos') {
+                toggleFollowNGO();
+            } else if (type === 'movements') {
+                state.profileFollowedMovementIds = state.profileFollowedMovementIds.filter(itemId => itemId !== id);
+            } else if (type === 'people') {
+                state.profileFollowedPeopleIds = state.profileFollowedPeopleIds.filter(itemId => itemId !== id);
+            }
+            if (state.activeProfileFollowingModal) renderProfileFollowingModal();
+        }
+
+        function renderProfileFollowingModal() {
+            if (!state.activeProfileFollowingModal) return;
+            const entries = getProfileFollowingEntries();
+            const counts = {
+                all: entries.length,
+                groups: entries.filter(entry => entry.type === 'groups').length,
+                ngos: entries.filter(entry => entry.type === 'ngos').length,
+                movements: entries.filter(entry => entry.type === 'movements').length,
+                people: entries.filter(entry => entry.type === 'people').length
+            };
+            const tabs = [
+                ['all', 'profile_following_tab_all'],
+                ['groups', 'profile_following_tab_groups'],
+                ['ngos', 'profile_following_tab_ngos'],
+                ['movements', 'profile_following_tab_movements'],
+                ['people', 'profile_following_tab_people']
+            ];
+            const activeTab = state.activeProfileFollowingTab;
+            const filteredEntries = activeTab === 'all'
+                ? entries
+                : entries.filter(entry => entry.type === activeTab);
+            const list = filteredEntries.length ? filteredEntries.map(entry => {
+                const isManagedGroup = entry.type === 'groups'
+                    && (state.currentUser.managedGroupIds || []).includes(entry.id);
+                const avatar = entry.image
+                    ? `<img src="${escapeHTML(entry.image)}" alt="" class="h-full w-full object-cover">`
+                    : entry.icon?.startsWith('fa-')
+                        ? `<i class="fa-solid ${escapeHTML(entry.icon)}" aria-hidden="true"></i>`
+                        : escapeHTML(entry.icon || '•');
+                return `
+                    <article class="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-nowrap">
+                        <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-50 text-lg text-primary-700">${avatar}</span>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="truncate text-sm font-bold text-slate-900">${escapeHTML(entry.name)}</h3>
+                            <p class="mt-0.5 truncate font-mono text-[10px] font-semibold text-slate-500">${escapeHTML(entry.handle)}</p>
+                            <span class="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">${t(entry.typeKey)}</span>
+                        </div>
+                        <div class="flex w-full shrink-0 gap-2 sm:w-auto">
+                            <button type="button" onclick="openFollowedProfileEntity('${entry.type}', '${escapeHTML(entry.id)}')" class="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-primary-200 hover:text-primary-700 sm:flex-none">${t('profile_network_view_profile')}</button>
+                            ${isManagedGroup ? '' : `<button type="button" onclick="unfollowProfileFollowingEntry('${entry.type}', '${escapeHTML(entry.id)}')" class="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:flex-none">${t('profile_following_unfollow')}</button>`}
+                        </div>
+                    </article>`;
+            }).join('') : `<p class="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">${t('profile_following_empty')}</p>`;
+
+            document.getElementById('modal-container').innerHTML = `
+                <div id="profile-following-modal" class="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="profile-following-title" onclick="if (event.target === event.currentTarget) closeProfileFollowingModal()">
+                    <section class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-floating" onclick="event.stopPropagation()">
+                        <header class="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:px-7">
+                            <div>
+                                <h2 id="profile-following-title" class="text-xl font-black text-slate-900">${t('profile_following_title')}</h2>
+                            </div>
+                            <button type="button" id="profile-following-close-button" onclick="closeProfileFollowingModal()" aria-label="${t('close')}" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                        </header>
+                        <div class="shrink-0 overflow-x-auto border-b border-slate-200 px-5 sm:px-7">
+                            <div class="flex min-w-max gap-5" role="tablist" aria-label="${t('profile_following_title')}">
+                                ${tabs.map(([tab, labelKey]) => `<button type="button" role="tab" aria-selected="${activeTab === tab}" aria-controls="profile-following-list" onclick="switchProfileFollowingTab('${tab}')" class="flex items-center gap-2 border-b-2 py-3 text-xs font-semibold transition-colors ${activeTab === tab ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t(labelKey)}<span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">${counts[tab]}</span></button>`).join('')}
+                            </div>
+                        </div>
+                        <div id="profile-following-list" role="tabpanel" class="min-h-0 flex-1 space-y-3 overflow-y-auto p-5 sm:p-7">${list}</div>
+                    </section>
+                </div>`;
         }
 
         function getProfileReportTarget(profileId) {
@@ -7819,6 +8104,7 @@
         }
 
         function followProfile() {
+            if (!state.profileFollowing) state.profileFollowersCount += 1;
             state.profileFollowing = true;
             renderApp();
         }
@@ -9485,13 +9771,22 @@
             `;
         }
 
+        const HOME_FEED_PERSONAL_DESTINATION_ID = 'personal_feed';
+
         function getHomeFeedDestinations() {
             const destinations = getProfileGroups().filter(canDiscoverGroup);
             if (ngoData.isFollowing) {
                 const organizationCommunity = state.groups.find(group => group.id === 'group_cleanwater_official');
                 if (organizationCommunity && canDiscoverGroup(organizationCommunity)) destinations.push(organizationCommunity);
             }
-            return [...new Map(destinations.map(group => [group.id, group])).values()];
+            return [
+                {
+                    id: HOME_FEED_PERSONAL_DESTINATION_ID,
+                    isPersonal: true,
+                    avatar: state.currentUser.avatar
+                },
+                ...new Map(destinations.map(group => [group.id, group])).values()
+            ];
         }
 
         function getSelectedHomeFeedDestination() {
@@ -9535,9 +9830,14 @@
             const destination = getSelectedHomeFeedDestination();
             const destinations = getHomeFeedDestinations();
             const isOpen = Boolean(state.homeFeedDestinationMenuOpen && destinations.length);
-            const destinationImage = group => group.id === 'group_cleanwater_official'
-                ? ngoData.logoUrl
-                : group.avatar || group.banner;
+            const destinationImage = group => group.isPersonal
+                ? state.currentUser.avatar
+                : group.id === 'group_cleanwater_official'
+                    ? ngoData.logoUrl
+                    : group.avatar || group.banner;
+            const destinationName = group => group.isPersonal
+                ? t('home_feed_personal_destination')
+                : groupText(group, 'name');
 
             return `
                 <div class="relative mb-4">
@@ -9545,7 +9845,9 @@
                         <span class="shrink-0 text-xs font-bold text-slate-600">${t('home_feed_posting_to')}</span>
                         ${destination ? `
                             <img src="${escapeHTML(destinationImage(destination) || '')}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 rounded-full border border-white bg-white object-cover shadow-sm">
-                            <span class="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">${escapeHTML(groupText(destination, 'name'))}</span>
+                            <span class="min-w-0 flex-1 ${destination.isPersonal ? '' : 'truncate'} text-sm font-bold text-slate-900">
+                                ${destination.isPersonal ? `<span class="block truncate">${escapeHTML(destinationName(destination))}</span><span class="block truncate text-[10px] font-medium text-slate-500">${escapeHTML(state.currentUser.name)}</span>` : escapeHTML(destinationName(destination))}
+                            </span>
                         ` : `<span class="min-w-0 flex-1 text-xs text-slate-600">${t('home_feed_no_destinations')}</span>`}
                         ${destination ? `<span class="shrink-0 text-xs font-bold text-primary-700">${t('home_feed_change_destination')} <i class="fa-solid fa-chevron-down ml-1 text-[9px]" aria-hidden="true"></i></span>` : ''}
                     </button>
@@ -9560,6 +9862,7 @@
                             </div>
                             <div role="listbox" aria-label="${t('home_feed_search_destinations')}" class="max-h-64 overflow-y-auto p-2">
                                 ${destinations.map(group => {
+                                    const isPersonal = group.isPersonal;
                                     const isOrganization = group.id === 'group_cleanwater_official';
                                     const managed = (state.currentUser.managedGroupIds || []).includes(group.id)
                                         || (group.managerIds || []).includes(state.currentUser.id)
@@ -9568,10 +9871,11 @@
                                         <button type="button" role="option" aria-selected="${destination?.id === group.id}" onclick="selectHomeFeedDestination('${escapeHTML(group.id)}')" data-home-feed-destination-option class="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
                                             <img src="${escapeHTML(destinationImage(group) || '')}" alt="" aria-hidden="true" class="h-10 w-10 shrink-0 rounded-full border border-slate-100 bg-slate-50 object-cover">
                                             <span class="min-w-0 flex-1">
-                                                <span class="block truncate text-sm font-semibold text-slate-900">${escapeHTML(groupText(group, 'name'))}</span>
+                                                <span class="block truncate text-sm font-semibold text-slate-900">${escapeHTML(destinationName(group))}</span>
                                                 <span class="mt-1 flex items-center gap-1.5">
-                                                    <span class="rounded-full ${isOrganization ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-600'} px-1.5 py-0.5 text-[9px] font-bold">${t(isOrganization ? 'home_feed_destination_organization' : 'home_feed_destination_group')}</span>
-                                                    <span class="text-[10px] text-slate-500">${t(managed ? 'home_feed_destination_managed' : 'home_feed_destination_following')}</span>
+                                                    <span class="rounded-full ${isOrganization ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-600'} px-1.5 py-0.5 text-[9px] font-bold">${t(isPersonal ? 'home_feed_destination_personal' : isOrganization ? 'home_feed_destination_organization' : 'home_feed_destination_group')}</span>
+                                                    ${isPersonal ? `<span class="truncate text-[10px] text-slate-500">${escapeHTML(state.currentUser.name)}</span>` : ''}
+                                                    ${isPersonal ? '' : `<span class="text-[10px] text-slate-500">${t(managed ? 'home_feed_destination_managed' : 'home_feed_destination_following')}</span>`}
                                                 </span>
                                             </span>
                                             ${destination?.id === group.id ? '<i class="fa-solid fa-check text-sm text-primary-600" aria-hidden="true"></i>' : ''}
@@ -9744,21 +10048,49 @@
             const allFeedPosts = state.groups.flatMap(group =>
                 [...group.posts, ...(group.eventPosts || [])].map(post => ({ group, post }))
             );
+            const profileActivityPosts = getProfileActivityPosts();
             const categoryGroupIds = selectedCommunityCategory
                 ? communityCategoryGroupIds[selectedCommunityCategory]
                 : null;
             const categoryGroups = categoryGroupIds
                 ? state.groups.filter(group => canDiscoverGroup(group) && categoryGroupIds.includes(group.id))
                 : [];
-            const feedPosts = allFeedPosts
+            const groupFeedPosts = allFeedPosts
                 .filter(({ group }) => canDiscoverGroup(group)
                     && (!categoryGroupIds || categoryGroupIds.includes(group.id))
                     && (state.homeFeedTab !== 'following'
-                    || group.joined
-                    || (group.id === 'group_cleanwater_official' && ngoData.isFollowing)))
+                    || group.joined))
                 .sort((first, second) => (second.post.createdAt || 0) - (first.post.createdAt || 0));
+            const groupActivityPosts = profileActivityPosts
+                .filter(post => post.groupId)
+                .map(post => ({ group: state.groups.find(item => item.id === post.groupId), profilePost: post }))
+                .filter(({ group }) => group
+                    && canDiscoverGroup(group)
+                    && (!categoryGroupIds || categoryGroupIds.includes(group.id))
+                    && (state.homeFeedTab !== 'following'
+                        || group.joined));
+            const peopleFeedPosts = profileActivityPosts
+                .filter(post => !post.groupId
+                    && (state.homeFeedTab !== 'following'
+                        || Boolean(state.profileNetworkFollowing[post.authorId])));
+            const feedPosts = state.homeFeedContentTab === 'groups'
+                ? [
+                    ...groupFeedPosts.map(entry => ({ ...entry, type: 'group' })),
+                    ...groupActivityPosts.map(entry => ({ ...entry, type: 'profile' }))
+                ].sort((first, second) =>
+                    (second.post?.createdAt || Date.parse(second.profilePost?.dateTime || '') || 0)
+                    - (first.post?.createdAt || Date.parse(first.profilePost?.dateTime || '') || 0))
+                : peopleFeedPosts.map(profilePost => ({ profilePost, type: 'profile' }));
+            const renderFeedPost = entry => entry.type === 'group'
+                ? renderHomeFeedPost(entry.group, entry.post)
+                : renderProfileActivityPost(entry.profilePost);
             const featuredFeedPosts = feedPosts.slice(0, 2);
             const remainingFeedPosts = feedPosts.slice(2);
+            const emptyFeedMessage = state.homeFeedContentTab === 'people'
+                ? (state.homeFeedTab === 'following' ? t('home_feed_people_following_empty') : t('home_feed_people_empty'))
+                : selectedCommunityCategory
+                    ? (categoryGroups.length ? t('home_feed_no_category_posts') : t('home_feed_category_empty'))
+                    : (state.homeFeedTab === 'following' ? t('home_feed_following_empty') : t('home_feed_empty'));
             const upcomingFeedEvents = state.groups.filter(canDiscoverGroup).flatMap(group =>
                 (group.upcomingEvents || []).map(event => ({ group, event }))
             ).slice(0, 2);
@@ -9854,7 +10186,11 @@
                         <button type="button" id="home-feed-tab-for-you" role="tab" aria-selected="${state.homeFeedTab === 'for-you'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedTab === 'for-you' ? '0' : '-1'}" onkeydown="handleHomeFeedTabKeydown(event)" onclick="setHomeFeedTab('for-you')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.homeFeedTab === 'for-you' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('home_feed_for_you')}</button>
                         <button type="button" id="home-feed-tab-following" role="tab" aria-selected="${state.homeFeedTab === 'following'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedTab === 'following' ? '0' : '-1'}" onkeydown="handleHomeFeedTabKeydown(event)" onclick="setHomeFeedTab('following')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.homeFeedTab === 'following' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('home_feed_following')}</button>
                     </div>
-                    <form onsubmit="publishHomeFeedPost(event)" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle sm:p-5">
+                    <div role="tablist" aria-label="${t('home_feed_content_filter')}" class="inline-flex w-full rounded-xl bg-slate-100 p-1" >
+                        <button type="button" id="home-feed-filter-groups" role="tab" aria-selected="${state.homeFeedContentTab === 'groups'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedContentTab === 'groups' ? '0' : '-1'}" onkeydown="handleHomeFeedContentTabKeydown(event)" onclick="setHomeFeedContentTab('groups')" class="flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${state.homeFeedContentTab === 'groups' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">${t('home_feed_groups')}</button>
+                        <button type="button" id="home-feed-filter-people" role="tab" aria-selected="${state.homeFeedContentTab === 'people'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedContentTab === 'people' ? '0' : '-1'}" onkeydown="handleHomeFeedContentTabKeydown(event)" onclick="setHomeFeedContentTab('people')" class="flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${state.homeFeedContentTab === 'people' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">${t('home_feed_people')}</button>
+                    </div>
+                    ${state.homeFeedContentTab === 'groups' ? `<form onsubmit="publishHomeFeedPost(event)" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle sm:p-5">
                         ${renderHomeFeedDestinationPicker()}
                         <label class="sr-only" for="home-feed-create-text">${t('home_feed_create_placeholder')}</label>
                         <textarea id="home-feed-create-text" name="text" required maxlength="1200" rows="3" oninput="state.homeFeedDraft = this.value" placeholder="${escapeHTML(t('home_feed_create_placeholder'))}" class="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100">${escapeHTML(state.homeFeedDraft)}</textarea>
@@ -9874,13 +10210,11 @@
                                 <i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>${t('home_feed_post')}
                             </button>
                         </div>
-                    </form>
-                    <div id="home-feed-panel" role="tabpanel" aria-labelledby="home-feed-tab-${state.homeFeedTab}" class="space-y-4">
+                    </form>` : ''}
+                    <div id="home-feed-panel" role="tabpanel" aria-labelledby="home-feed-filter-${state.homeFeedContentTab}" class="space-y-4">
                         ${feedPosts.length
-                            ? `<div class="space-y-4" role="feed" aria-label="${t('home_feed_title')}">${featuredFeedPosts.map(({ group, post }) => renderHomeFeedPost(group, post)).join('')}</div>`
-                            : `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">${selectedCommunityCategory
-                                ? (categoryGroups.length ? t('home_feed_no_category_posts') : t('home_feed_category_empty'))
-                                : (state.homeFeedTab === 'following' ? t('home_feed_following_empty') : t('home_feed_empty'))}</p>`}
+                            ? `<div class="space-y-4" role="feed" aria-label="${t('home_feed_title')}">${featuredFeedPosts.map(renderFeedPost).join('')}</div>`
+                            : `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">${emptyFeedMessage}</p>`}
                     </div>
                     </main>
                     <aside aria-label="${t('home_feed_suggestions')}" class="hidden space-y-6 lg:col-span-3 lg:block">
@@ -9931,8 +10265,8 @@
                             </button>
                         </section>
                     </aside>
-                    <div id="home-feed-more-panel" role="tabpanel" aria-labelledby="home-feed-tab-${state.homeFeedTab}" class="grid grid-cols-1 items-start gap-6 lg:col-span-12 lg:grid-cols-2">
-                        ${remainingFeedPosts.map(({ group, post }) => renderHomeFeedPost(group, post)).join('')}
+                    <div id="home-feed-more-panel" role="tabpanel" aria-labelledby="home-feed-filter-${state.homeFeedContentTab}" class="grid grid-cols-1 items-start gap-6 lg:col-span-12 lg:grid-cols-2">
+                        ${remainingFeedPosts.map(renderFeedPost).join('')}
                     </div>
                 </section>
             `;
@@ -9957,8 +10291,8 @@
         function publishHomeFeedPost(event) {
             event.preventDefault();
             const formData = new FormData(event.currentTarget);
-            const group = getHomeFeedDestinations().find(item => item.id === state.homeFeedDestinationId);
-            if (!group) {
+            const destination = getHomeFeedDestinations().find(item => item.id === state.homeFeedDestinationId);
+            if (!destination) {
                 showToast(t('home_feed_no_destinations'), 'info');
                 return;
             }
@@ -9967,30 +10301,62 @@
                 showToast(t('group_post_empty_error'), 'info');
                 return;
             }
-            const roleKey = state.currentUser.role === 'ngo' ? 'group_role_ngo' : 'group_role_member';
-            group.posts.unshift({
-                id: `post_home_${Date.now()}`,
-                author: state.currentUser.name,
-                role: t(roleKey),
-                roleKey,
-                authorPhoto: state.currentUser.avatar,
-                text,
-                image: state.homeFeedImagePreviewUrl || null,
-                comments: [],
-                dateKey: 'group_now',
-                createdAt: Date.now()
-            });
+            const createdAt = Date.now();
+            const successMessage = destination.isPersonal
+                ? t('home_feed_personal_post_success')
+                : t('home_feed_post_success').replace('{group}', groupText(destination, 'name'));
+            if (destination.isPersonal) {
+                state.profilePosts.unshift({
+                    id: `profile_post_${createdAt}`,
+                    type: 'post',
+                    authorId: state.currentUser.id,
+                    author: state.currentUser.name,
+                    handle: state.currentUser.handle || '@' + state.currentUser.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+                    avatar: state.currentUser.avatar,
+                    textEs: currentLang === 'es' ? text : '',
+                    textEn: currentLang === 'en' ? text : '',
+                    image: state.homeFeedImagePreviewUrl || null,
+                    dateTime: profilePostDateTime(),
+                    createdAt,
+                    likes: 0,
+                    reposts: 0,
+                    shares: 0,
+                    comments: [],
+                    likedByCurrentUser: false,
+                    groupId: null
+                });
+                state.homeFeedContentTab = 'people';
+            } else {
+                const roleKey = state.currentUser.role === 'ngo' ? 'group_role_ngo' : 'group_role_member';
+                destination.posts.unshift({
+                    id: `post_home_${createdAt}`,
+                    author: state.currentUser.name,
+                    role: t(roleKey),
+                    roleKey,
+                    authorPhoto: state.currentUser.avatar,
+                    text,
+                    image: state.homeFeedImagePreviewUrl || null,
+                    comments: [],
+                    dateKey: 'group_now',
+                    createdAt
+                });
+            }
             state.homeFeedTab = 'for-you';
             state.homeFeedDraft = '';
             state.homeFeedImagePreviewUrl = null;
             state.homeFeedDestinationMenuOpen = false;
             state.homeFeedDestinationSearch = '';
             renderApp();
-            showToast(t('home_feed_post_success').replace('{group}', groupText(group, 'name')), 'success');
+            showToast(successMessage, 'success');
         }
 
         function setHomeFeedTab(tab) {
             state.homeFeedTab = tab;
+            renderApp();
+        }
+
+        function setHomeFeedContentTab(tab) {
+            state.homeFeedContentTab = tab;
             renderApp();
         }
 
@@ -10000,6 +10366,14 @@
             const nextTab = event.currentTarget.id === 'home-feed-tab-for-you' ? 'following' : 'for-you';
             setHomeFeedTab(nextTab);
             document.getElementById(`home-feed-tab-${nextTab}`).focus();
+        }
+
+        function handleHomeFeedContentTabKeydown(event) {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            const nextTab = event.currentTarget.id === 'home-feed-filter-groups' ? 'people' : 'groups';
+            setHomeFeedContentTab(nextTab);
+            document.getElementById(`home-feed-filter-${nextTab}`).focus();
         }
 
         function renderAdminToolsPanel() {
@@ -10353,6 +10727,9 @@
             });
             const postReported = Boolean(post.reportedByCurrentUser || post.reported);
             const repostedPost = post.repostedPost;
+            const postedInGroup = (post.targetGroupId
+                ? state.groups.find(item => item.id === post.targetGroupId)
+                : null) || group;
             const likes = Number(post.likes) || 0;
             const eventGroup = post.eventGroupId
                 ? state.groups.find(item => item.id === post.eventGroupId)
@@ -10364,9 +10741,9 @@
                     <div class="px-4 pt-4 sm:px-5">
                         <div class="mb-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
                             <span class="shrink-0">${t('home_feed_posted_in')}</span>
-                            <button type="button" onclick="openGroup('${escapeHTML(group.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(group, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                                <img src="${escapeHTML(group.avatar || group.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
-                                <span class="truncate">${escapeHTML(groupText(group, 'name'))}</span>
+                            <button type="button" onclick="openGroup('${escapeHTML(postedInGroup.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(postedInGroup, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                                <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
+                                <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
                             </button>
                         </div>
                         <div class="flex items-center gap-3">
@@ -10581,6 +10958,11 @@
                     id: state.currentUser.id,
                     handle: normalizeGroupHandle(state.currentUser.handle || state.currentUser.name)
                 },
+                ...(state.registeredUsers || []).map(user => ({
+                    type: 'profile',
+                    id: user.id,
+                    handle: normalizeGroupHandle(user.handle || user.name)
+                })),
                 ...['followers', 'connections'].flatMap(type => getProfileNetworkEntries(type).map(person => ({
                     type: 'profile',
                     id: person.id,
@@ -10677,48 +11059,6 @@
             } catch (error) {
                 console.error('Unable to load the profile handle.', error);
             }
-        }
-
-        function updateProfileHandleField() {
-            const input = document.getElementById('profile-handle-input');
-            const error = document.getElementById('profile-handle-error');
-            const submit = document.getElementById('profile-handle-save');
-            if (!input || !error || !submit) return;
-            input.value = normalizeGroupHandle(input.value);
-            const valid = Boolean(input.value);
-            const available = valid && isUniqueHandleAvailable(input.value, 'profile', state.currentUser.id);
-            error.textContent = !valid
-                ? t('profile_handle_required')
-                : available
-                    ? ''
-                    : t('profile_handle_taken');
-            error.classList.toggle('hidden', available);
-            input.setAttribute('aria-invalid', String(!available));
-            submit.disabled = !available;
-            submit.classList.toggle('opacity-50', !available);
-            submit.classList.toggle('cursor-not-allowed', !available);
-        }
-
-        function saveProfileHandle(event) {
-            event.preventDefault();
-            const input = document.getElementById('profile-handle-input');
-            if (!input) return;
-            const handle = normalizeGroupHandle(input.value);
-            if (!handle || !isUniqueHandleAvailable(handle, 'profile', state.currentUser.id)) {
-                updateProfileHandleField();
-                input.focus();
-                return;
-            }
-            try {
-                localStorage.setItem(`zuliov-profile-handle:${state.currentUser.id}`, handle);
-            } catch (error) {
-                console.error('Unable to save the profile handle.', error);
-                showToast(t('profile_handle_save_error'), 'error');
-                return;
-            }
-            state.currentUser.handle = handle;
-            renderApp();
-            showToast(t('profile_handle_saved'), 'success');
         }
 
         function loadGroupJoinRequests() {
@@ -11099,7 +11439,14 @@
                 ? getNGODirectoryEntries().find(item => item.id === post.organizationId)
                 : null;
             const commentsVisible = state.expandedGroupPostId === post.id;
-            const event = group.upcomingEvents?.find(item => item.id === post.eventId);
+            const eventGroup = post.eventGroupId
+                ? state.groups.find(item => item.id === post.eventGroupId) || group
+                : group;
+            const event = eventGroup.upcomingEvents?.find(item => item.id === post.eventId);
+            const repostedPost = post.repostedPost;
+            const postedInGroup = post.targetGroupId
+                ? state.groups.find(item => item.id === post.targetGroupId)
+                : null;
             const canReportPost = !isCurrentAccountContent({
                 authorId: post.authorId || post.creatorId,
                 author: groupPostText(post, 'author')
@@ -11122,7 +11469,29 @@
                             </div>
                         </details>` : ''}
                     </div>
-                    ${event ? renderGroupEventPostCard(group, event) : `<p class="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">${escapeHTML(groupPostText(post, 'text'))}</p>`}
+                    ${postedInGroup ? `
+                        <div class="mt-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
+                            <span class="shrink-0">${t('home_feed_posted_in')}</span>
+                            <button type="button" onclick="openGroup('${escapeHTML(postedInGroup.id)}')" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                                <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner || '')}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
+                                <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
+                            </button>
+                        </div>` : ''}
+                    ${repostedPost ? `
+                        ${post.text ? `<p class="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">${escapeHTML(groupPostText(post, 'text'))}</p>` : ''}
+                        <div class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3">
+                            <p class="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">${t('home_feed_reposted_post')}</p>
+                            <div class="flex items-center gap-2">
+                                <img src="${escapeHTML(repostedPost.authorPhoto || '')}" alt="" class="h-7 w-7 rounded-full object-cover">
+                                <div class="min-w-0">
+                                    <p class="truncate text-xs font-bold text-slate-900">${escapeHTML(repostedPost.author)}</p>
+                                    <p class="truncate text-[10px] text-slate-500">${escapeHTML(repostedPost.groupName)}</p>
+                                </div>
+                            </div>
+                            ${repostedPost.text ? `<p class="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">${escapeHTML(repostedPost.text)}</p>` : ''}
+                            ${repostedPost.image ? `<img src="${escapeHTML(repostedPost.image)}" alt="${t('home_feed_post_image')}" class="mt-3 max-h-64 w-full rounded-lg object-cover">` : ''}
+                        </div>
+                    ` : event ? renderGroupEventPostCard(eventGroup, event) : `<p class="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">${escapeHTML(groupPostText(post, 'text'))}</p>`}
                     ${organization ? renderHomeFeedOrganizationCard(organization) : ''}
                     ${project ? `
                         <button type="button" onclick="openProjectDetail('${project.id}')" class="mt-4 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50">
@@ -14439,9 +14808,7 @@
             const user = state.currentUser;
             const initials = user.name.split(' ').map(n => n[0]).join('');
             const isVisitorView = state.profileViewMode === 'visitor';
-            const profileGroups = getProfileGroups();
-            const managedGroupIds = user.managedGroupIds || [];
-            const followingNGOs = ngoData.isFollowing ? [ngoData] : [];
+            const followingCount = getProfileFollowingEntries().length;
             const userSocialContext = { type: 'user', id: user.id, profile: user };
 
             let coverContentHtml = '';
@@ -14523,7 +14890,7 @@
                                     ${isVisitorView ? `
                                         <button type="button" onclick="followProfile()" aria-pressed="${state.profileFollowing}" class="px-5 py-2.5 rounded-xl text-xs font-bold ${state.profileFollowing ? 'bg-primary-50 text-primary-700 border border-primary-200' : 'bg-primary-600 text-white hover:bg-primary-700'} shadow-xs transition-all flex items-center gap-2">
                                             <i class="fa-solid ${state.profileFollowing ? 'fa-check' : 'fa-plus'}"></i>
-                                            <span>${t(state.profileFollowing ? 'profile_following' : 'profile_follow')}</span>
+                                            <span>${t(state.profileFollowing ? 'profile_following' : 'profile_follow_me')}</span>
                                         </button>
                                         <button type="button" onclick="connectProfile()" aria-pressed="${state.profileConnectionPending}" ${state.profileConnectionPending ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl text-xs font-bold ${state.profileConnectionPending ? 'bg-slate-100 text-slate-500 border border-slate-200 cursor-wait' : 'bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90'} shadow-xs transition-all flex items-center gap-2">
                                             <i class="fa-solid ${state.profileConnectionPending ? 'fa-clock' : 'fa-user-plus'} text-slate-500"></i>
@@ -14553,20 +14920,11 @@
                                         ${user.role === 'admin' ? `<span class="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[10px] font-mono font-bold text-indigo-700"><i class="fa-solid fa-shield-halved text-indigo-500"></i>${t('admin_role')}</span>` : ''}
                                     </div>
                                     <p class="font-mono text-sm font-semibold text-slate-500">${escapeHTML(user.handle || normalizeGroupHandle(user.name))}</p>
-                                    ${!isVisitorView ? `
-                                        <form class="flex flex-wrap items-start gap-2 pt-1" onsubmit="saveProfileHandle(event)">
-                                            <div>
-                                                <label for="profile-handle-input" class="sr-only">${t('profile_handle_label')}</label>
-                                                <input id="profile-handle-input" name="handle" value="${escapeHTML(user.handle || normalizeGroupHandle(user.name))}" required maxlength="41" oninput="updateProfileHandleField()" aria-describedby="profile-handle-error" class="w-56 max-w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
-                                                <p id="profile-handle-error" class="mt-1 hidden text-xs text-rose-600" role="alert"></p>
-                                            </div>
-                                            <button type="submit" id="profile-handle-save" class="rounded-lg bg-primary-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-700">${t('profile_handle_save')}</button>
-                                        </form>
-                                    ` : ''}
                                     <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-slate-500 sm:text-sm">
                                         <span><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i> ${user.location}</span>
                                         <span class="inline-flex items-center gap-2"><span aria-hidden="true">•</span><span><i class="fa-solid fa-calendar text-slate-400 mr-1"></i> ${user.joinedDate}</span></span>
-                                        <span class="inline-flex items-center gap-2"><span aria-hidden="true">•</span><button type="button" onclick="openProfileNetworkModal('followers')" aria-haspopup="dialog" aria-label="${t('profile_network_followers_title')}: 142" class="rounded-sm text-left transition-colors hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><strong class="font-semibold text-slate-700">142</strong> ${t('profile_followers')}</button></span>
+                                        <span class="inline-flex items-center gap-2"><span aria-hidden="true">•</span><button type="button" onclick="openProfileNetworkModal('followers')" aria-haspopup="dialog" aria-label="${t('profile_network_followers_title')}: ${state.profileFollowersCount}" class="rounded-sm text-left transition-colors hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><strong class="font-semibold text-slate-700">${state.profileFollowersCount}</strong> ${t('profile_followers')}</button></span>
+                                        <span class="inline-flex items-center gap-2"><span aria-hidden="true">•</span><button type="button" onclick="openProfileFollowingModal()" aria-haspopup="dialog" aria-label="${t('profile_following_title')}: ${followingCount}" class="rounded-sm text-left transition-colors hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><strong class="font-semibold text-slate-700">${followingCount}</strong> ${t('profile_following_title')}</button></span>
                                         <span class="inline-flex items-center gap-2"><span aria-hidden="true">•</span><button type="button" onclick="openProfileNetworkModal('connections')" aria-haspopup="dialog" aria-label="${t('profile_network_connections_title')}: 500+" class="rounded-sm text-left transition-colors hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"><strong class="font-semibold text-slate-700">500+</strong> ${t('profile_connections')}</button></span>
                                     </p>
                                 </div>
@@ -14597,56 +14955,6 @@
                         </div>
                     </div>
 
-                    <div class="grid gap-6 lg:grid-cols-2">
-                        <section aria-labelledby="profile-following-groups-title" class="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-subtle sm:p-8">
-                            <div class="mb-5 flex items-center justify-between border-b border-slate-200 pb-3">
-                                <h2 id="profile-following-groups-title" class="text-lg font-black tracking-tight text-slate-900">${t('profile_following_groups')}</h2>
-                                <div class="flex items-center gap-3">
-                                    <button type="button" onclick="openFollowedCommunitiesModal('groups', this)" aria-haspopup="dialog" aria-controls="followed-communities-modal" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">${t('profile_show_all')}</button>
-                                    <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">${String(profileGroups.length).padStart(2, '0')}</span>
-                                </div>
-                            </div>
-                            <div class="space-y-3">
-                                ${profileGroups.length ? profileGroups.slice(0, 3).map(group => {
-                                    const isManaged = managedGroupIds.includes(group.id);
-                                    return `
-                                    <article class="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 p-3">
-                                        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-700"><i class="fa-solid fa-people-group" aria-hidden="true"></i></span>
-                                        <span class="min-w-0 flex-1">
-                                            <span class="block truncate text-sm font-bold text-slate-900">${escapeHTML(groupText(group, 'name'))}</span>
-                                            <span class="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-500">${t('home_feed_followed_group_badge')}</span>
-                                        </span>
-                                        <span class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-primary-100 bg-primary-50 px-2.5 py-2 text-[10px] font-bold text-primary-700"><i class="fa-solid ${isManaged ? 'fa-user-gear' : 'fa-check'}" aria-hidden="true"></i>${t(isManaged ? 'profile_managed_group' : 'profile_following')}</span>
-                                    </article>
-                                `;
-                                }).join('') : `<p class="rounded-xl bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">${t('profile_groups_empty')}</p>`}
-                            </div>
-                        </section>
-
-                        <section aria-labelledby="profile-following-ngos-title" class="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-subtle sm:p-8">
-                            <div class="mb-5 flex items-center justify-between border-b border-slate-200 pb-3">
-                                <h2 id="profile-following-ngos-title" class="text-lg font-black tracking-tight text-slate-900">${t('profile_following_ngos')}</h2>
-                                <div class="flex items-center gap-3">
-                                    <button type="button" onclick="openFollowedCommunitiesModal('ngos', this)" aria-haspopup="dialog" aria-controls="followed-communities-modal" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">${t('profile_show_all')}</button>
-                                    <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">${String(followingNGOs.length).padStart(2, '0')}</span>
-                                </div>
-                            </div>
-                            ${followingNGOs.length ? followingNGOs.slice(0, 3).map(ngo => `<article class="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 p-3">
-                                <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-white">
-                                    <img src="${escapeHTML(ngo.logoUrl)}" alt="" class="h-full w-full object-cover">
-                                </span>
-                                <span class="min-w-0 flex-1">
-                                    <span class="block truncate text-sm font-bold text-slate-900">${escapeHTML(ngo.name)}</span>
-                                    <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-sky-800">${t('home_feed_followed_org_label')}</span>
-                                    ${ngo.verified ? `<span class="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-emerald-700"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>${t('home_feed_followed_verified')}</span>` : ''}
-                                </span>
-                                <button type="button" onclick="navigateTo('ngo-profile')" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-[10px] font-bold text-slate-700 transition-colors hover:border-primary-200 hover:text-primary-700">
-                                    ${t('profile_view_details')}<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-                                </button>
-                            </article>`).join('') : `<p class="rounded-xl bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">${t('home_feed_followed_empty_ngos')}</p>`}
-                        </section>
-                    </div>
-
                     <section aria-labelledby="profile-activity-title" class="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-subtle sm:p-8">
                         <div class="border-b border-slate-200 pb-3">
                             <h3 id="profile-activity-title" class="text-lg font-black tracking-tight text-slate-900">${t('profile_activity_title')}</h3>
@@ -14657,7 +14965,6 @@
 
                 </div>
             `;
-            if (!isVisitorView) updateProfileHandleField();
             renderProfileActivityFeed();
         }
 
@@ -14665,28 +14972,48 @@
             const user = state.currentUser;
             const userPosts = state.profilePosts.map(post => ({
                 ...post,
-                author: user.name,
-                handle: user.handle || '@' + user.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
-                avatar: user.avatar,
-                text: currentLang === 'es' ? (post.textEs || post.textEn || '') : (post.textEn || post.textEs || ''),
+                type: post.type || 'repost',
+                authorId: post.authorId || user.id,
+                author: post.author || user.name,
+                handle: post.handle || user.handle || '@' + user.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+                avatar: post.avatar || user.avatar,
+                text: currentLang === 'es' ? (post.textEs || post.textEn || post.text || '') : (post.textEn || post.textEs || post.text || ''),
+                groupId: post.groupId || post.repostedPost?.groupId || post.quote?.groupId,
+                repostedPost: post.type === 'post' ? null : {
+                    ...(post.repostedPost || post.quote || {
+                        author: user.name,
+                        handle: user.handle,
+                        avatar: user.avatar,
+                        dateTime: post.dateTime,
+                        text: currentLang === 'es' ? (post.textEs || post.textEn || '') : (post.textEn || post.textEs || '')
+                    }),
+                    text: post.repostedPost?.text
+                        || post.quote?.text
+                        || (currentLang === 'es'
+                            ? (post.repostedPost?.textEs || post.repostedPost?.textEn || post.quote?.textEs || post.quote?.textEn || '')
+                            : (post.repostedPost?.textEn || post.repostedPost?.textEs || post.quote?.textEn || post.quote?.textEs || '')),
+                    groupId: post.groupId || post.repostedPost?.groupId || post.quote?.groupId
+                },
                 source: post
             }));
             const quotedComments = state.commentHistory.map(entry => {
                 const update = ngoData.updates.find(item => item.id === entry.updateId);
+                const groupId = entry.groupId || 'group_cleanwater_community_network';
                 return {
                     id: entry.id,
-                    type: 'quote',
+                    type: 'repost',
                     author: user.name,
                     handle: user.handle || '@' + user.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
                     avatar: user.avatar,
                     text: entry.text,
+                    groupId,
                     dateTime: entry.dateTime,
                     likes: entry.likes || 0,
                     reposts: entry.reposts || 0,
                     shares: entry.shares || 0,
                     likedByCurrentUser: entry.likedByCurrentUser || false,
                     comments: entry.replies || [],
-                    quote: {
+                    repostedPost: {
                         updateId: entry.updateId,
                         author: update?.author || t('profile_post_quote_label'),
                         handle: update ? '@' + update.author.toLowerCase().replace(/[^a-z0-9]+/g, '') : '',
@@ -14695,7 +15022,8 @@
                         text: update?.content || entry.title,
                         title: entry.title,
                         project: entry.project,
-                        image: update?.mediaUrl || ''
+                        image: update?.mediaUrl || '',
+                        groupId
                     },
                     source: entry
                 };
@@ -14711,31 +15039,42 @@
 
         function renderProfileActivityPost(post) {
             const postId = escapeHTML(post.id);
-            const quote = post.quote;
-            const quoteCard = quote ? `
+            const repostedPost = post.repostedPost || post.quote;
+            const group = state.groups.find(item => item.id === (post.groupId || repostedPost?.groupId));
+            const groupBadge = group ? `
+                <div class="mb-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
+                    <span class="shrink-0">${t('home_feed_posted_in')}</span>
+                    <button type="button" onclick="openGroup('${escapeHTML(group.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(group, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                        <img src="${escapeHTML(group.avatar || group.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
+                        <span class="truncate">${escapeHTML(groupText(group, 'name'))}</span>
+                    </button>
+                </div>` : '';
+            const quoteCard = repostedPost ? `
                 <article class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50">
-                    ${quote.image ? `<img src="${escapeHTML(quote.image)}" alt="" class="max-h-64 w-full object-cover">` : ''}
+                    ${repostedPost.image ? `<img src="${escapeHTML(repostedPost.image)}" alt="" class="max-h-64 w-full object-cover">` : ''}
                     <div class="p-3 sm:p-4">
                         <div class="flex min-w-0 items-center gap-2">
-                            ${quote.avatar ? `<img src="${escapeHTML(quote.avatar)}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover">` : ''}
-                            <span class="truncate text-xs font-bold text-slate-800 dark:text-slate-100">${escapeHTML(quote.author)}</span>
-                            <span class="truncate text-[11px] text-slate-500">${escapeHTML(quote.handle || '')}</span>
+                            ${repostedPost.avatar ? `<img src="${escapeHTML(repostedPost.avatar)}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover">` : ''}
+                            <span class="truncate text-xs font-bold text-slate-800 dark:text-slate-100">${escapeHTML(repostedPost.author)}</span>
+                            <span class="truncate text-[11px] text-slate-500">${escapeHTML(repostedPost.handle || '')}</span>
                             <span class="text-slate-400" aria-hidden="true">·</span>
-                            <time class="shrink-0 text-[11px] text-slate-500">${escapeHTML(quote.dateTime || '')}</time>
+                            <time class="shrink-0 text-[11px] text-slate-500">${escapeHTML(repostedPost.dateTime || '')}</time>
                         </div>
-                        ${quote.project ? `<p class="mt-2 text-[10px] font-bold uppercase tracking-wide text-primary-700 dark:text-primary-300">${escapeHTML(quote.project)}</p>` : ''}
-                        ${quote.title ? `<p class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">${escapeHTML(quote.title)}</p>` : ''}
-                        <p class="mt-2 line-clamp-3 whitespace-pre-wrap text-xs leading-relaxed text-slate-600 dark:text-slate-300">${escapeHTML(quote.text || '')}</p>
-                        ${quote.updateId ? `<button type="button" onclick="openFieldUpdateArticle('${escapeHTML(quote.updateId)}')" class="mt-3 text-xs font-bold text-primary-700 hover:text-primary-800 dark:text-primary-300">${currentLang === 'es' ? 'Ver actualización' : 'View update'}<i class="fa-solid fa-arrow-up-right-from-square ml-1.5" aria-hidden="true"></i></button>` : ''}
+                        ${repostedPost.project ? `<p class="mt-2 text-[10px] font-bold uppercase tracking-wide text-primary-700 dark:text-primary-300">${escapeHTML(repostedPost.project)}</p>` : ''}
+                        ${repostedPost.title ? `<p class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">${escapeHTML(repostedPost.title)}</p>` : ''}
+                        ${repostedPost.text ? `<p class="mt-2 line-clamp-3 whitespace-pre-wrap text-xs leading-relaxed text-slate-600 dark:text-slate-300">${escapeHTML(repostedPost.text)}</p>` : ''}
+                        ${repostedPost.updateId ? `<button type="button" onclick="openFieldUpdateArticle('${escapeHTML(repostedPost.updateId)}')" class="mt-3 text-xs font-bold text-primary-700 hover:text-primary-800 dark:text-primary-300">${currentLang === 'es' ? 'Ver actualización' : 'View update'}<i class="fa-solid fa-arrow-up-right-from-square ml-1.5" aria-hidden="true"></i></button>` : ''}
                     </div>
                 </article>` : '';
             const postComments = post.comments || [];
             const replyList = postComments.slice(0, 2).map(reply => renderProfileComment(postId, reply)).join('');
+            const isDirectPost = post.type === 'post';
             return `
                 <article id="profile-post-${postId}" class="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
                     <div class="flex items-start gap-3">
                         <img src="${escapeHTML(post.avatar || '')}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700">
                         <div class="min-w-0 flex-1">
+                            ${groupBadge}
                             <div class="flex items-start justify-between gap-2">
                                 <div class="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                                     <span class="truncate text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHTML(post.author)}</span>
@@ -14754,8 +15093,9 @@
                                     </div>
                                 </details>
                             </div>
-                            ${post.type === 'quote' ? `<p class="mt-1 text-[10px] font-semibold text-slate-500"><i class="fa-solid fa-retweet mr-1" aria-hidden="true"></i>${t('profile_post_quote_label')}</p>` : ''}
-                            <p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200">${escapeHTML(post.text || '')}</p>
+                            <p class="mt-1 text-[10px] font-semibold text-slate-500">${isDirectPost ? t('profile_activity_personal_post') : `<i class="fa-solid fa-retweet mr-1" aria-hidden="true"></i>${post.text ? t('profile_activity_quoted') : t('profile_activity_reposted')}`}</p>
+                            ${post.text ? `<p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200">${escapeHTML(post.text)}</p>` : ''}
+                            ${isDirectPost && post.image ? `<img src="${escapeHTML(post.image)}" alt="${escapeHTML(t('home_feed_post_image'))}" class="mt-3 max-h-96 w-full rounded-xl object-cover">` : ''}
                             ${quoteCard}
                             <div class="mt-4 grid grid-cols-4 gap-1 border-t border-slate-100 pt-2 dark:border-slate-800">
                                 <button type="button" aria-pressed="${Boolean(post.likedByCurrentUser)}" onclick="toggleProfilePostLike('${postId}')" class="rounded-lg px-1 py-2 text-[11px] font-semibold ${post.likedByCurrentUser ? 'text-primary-700 dark:text-primary-300' : 'text-slate-500 hover:bg-slate-50 hover:text-primary-700 dark:hover:bg-slate-800'}">
@@ -14806,30 +15146,6 @@
             return new Date().toLocaleString(currentLang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
         }
 
-        function publishProfilePost(event) {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const text = String(new FormData(form).get('post') || '').trim();
-            if (!text) {
-                showToast(t('profile_post_empty'), 'info');
-                return;
-            }
-            state.profilePosts.unshift({
-                id: `profile_post_${Date.now()}`,
-                type: 'post',
-                textEs: currentLang === 'es' ? text : '',
-                textEn: currentLang === 'en' ? text : '',
-                dateTime: profilePostDateTime(),
-                likes: 0,
-                reposts: 0,
-                shares: 0,
-                comments: [],
-                likedByCurrentUser: false
-            });
-            renderProfileActivityFeed();
-            showToast(t('profile_post_published'), 'success');
-        }
-
         function toggleProfilePostLike(postId) {
             const post = findProfileActivitySource(postId);
             if (!post) return;
@@ -14856,11 +15172,13 @@
             if (!originalPost || !source) return;
             source.reposts = (Number(source.reposts) || 0) + 1;
             const original = originalPost.quote || {
-                author: originalPost.author,
-                handle: originalPost.handle,
-                avatar: originalPost.avatar,
-                dateTime: originalPost.dateTime,
-                text: originalPost.text
+                ...originalPost.repostedPost,
+                author: originalPost.repostedPost?.author || originalPost.author,
+                handle: originalPost.repostedPost?.handle || originalPost.handle,
+                avatar: originalPost.repostedPost?.avatar || originalPost.avatar,
+                dateTime: originalPost.repostedPost?.dateTime || originalPost.dateTime,
+                text: originalPost.repostedPost?.text || originalPost.text,
+                groupId: originalPost.groupId || originalPost.repostedPost?.groupId
             };
             state.profilePosts.unshift({
                 id: `profile_quote_${Date.now()}`,
@@ -14873,7 +15191,8 @@
                 shares: 0,
                 comments: [],
                 likedByCurrentUser: false,
-                quote: { ...original }
+                groupId: original.groupId,
+                repostedPost: { ...original }
             });
             state.activeQuotePostId = null;
             renderProfileActivityFeed();
@@ -15641,11 +15960,44 @@
         }
 
         function showBrowseRepostThoughts() {
+            if (!getSelectedBrowseRepostGroupIds().length) {
+                showToast(t('home_feed_repost_select_group_required'), 'info');
+                return;
+            }
             const composer = document.getElementById('browse-repost-thoughts-composer');
             if (!composer) return;
             composer.hidden = false;
             document.getElementById('browse-repost-quote-button')?.setAttribute('aria-expanded', 'true');
             document.getElementById('browse-repost-thoughts')?.focus();
+        }
+
+        function getSelectedBrowseRepostGroupIds() {
+            return [...document.querySelectorAll('#browse-repost-modal [data-browse-repost-group]:checked')]
+                .map(checkbox => checkbox.value);
+        }
+
+        function updateBrowseRepostSelection() {
+            const checkboxes = [...document.querySelectorAll('#browse-repost-modal [data-browse-repost-group]')];
+            const selectedCount = checkboxes.filter(checkbox => checkbox.checked).length;
+            const selectAll = document.getElementById('browse-repost-select-all-groups');
+            if (selectAll) {
+                selectAll.checked = checkboxes.length > 0 && selectedCount === checkboxes.length;
+                selectAll.indeterminate = selectedCount > 0 && selectedCount < checkboxes.length;
+            }
+            const isDisabled = selectedCount === 0;
+            ['browse-repost-instant-button', 'browse-repost-quote-button', 'browse-repost-share-button']
+                .forEach(id => {
+                    const button = document.getElementById(id);
+                    if (button) button.disabled = isDisabled;
+                });
+            const warning = document.getElementById('browse-repost-group-required');
+            if (warning) warning.hidden = !isDisabled;
+        }
+
+        function toggleBrowseRepostGroups(checked) {
+            document.querySelectorAll('#browse-repost-modal [data-browse-repost-group]')
+                .forEach(checkbox => { checkbox.checked = checked; });
+            updateBrowseRepostSelection();
         }
 
         function repostBrowseItem(type, itemId, groupId = '') {
@@ -15678,6 +16030,7 @@
                 : isOrganization
                 ? organization.name
                 : localizedProjectText(project, 'title');
+            const repostGroups = getProfileGroups();
             if (document.getElementById('browse-repost-modal')) return;
             browseRepostReturnFocus = document.activeElement;
             const modal = document.createElement('div');
@@ -15699,7 +16052,28 @@
                         </button>
                     </header>
                     <div class="mt-5 space-y-3">
-                        <button id="browse-repost-instant-button" type="button" onclick="publishBrowseRepost('${type}', '${escapeHTML(itemId)}', '${escapeHTML(groupId)}')" class="flex w-full items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-left transition-colors hover:border-emerald-400 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                        <section aria-labelledby="browse-repost-groups-title" class="rounded-xl border border-slate-200 p-4">
+                            <h3 id="browse-repost-groups-title" class="text-sm font-bold text-slate-900">${t('home_feed_repost_target_groups')}</h3>
+                            <label for="browse-repost-select-all-groups" class="mt-3 flex cursor-pointer items-center gap-3 rounded-lg bg-slate-50 p-3 text-xs font-bold text-slate-700">
+                                <input id="browse-repost-select-all-groups" type="checkbox" onchange="toggleBrowseRepostGroups(this.checked)" class="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+                                <span>${t('home_feed_repost_select_all_groups')}</span>
+                            </label>
+                            <div class="mt-2 max-h-48 space-y-1 overflow-y-auto">
+                                ${repostGroups.map(group => `
+                                    <label for="browse-repost-group-${escapeHTML(group.id)}" class="flex cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors hover:bg-slate-50">
+                                        <input id="browse-repost-group-${escapeHTML(group.id)}" type="checkbox" value="${escapeHTML(group.id)}" data-browse-repost-group onchange="updateBrowseRepostSelection()" class="h-4 w-4 shrink-0 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+                                        <img src="${escapeHTML(group.avatar || group.banner || '')}" alt="" class="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover">
+                                        <span class="min-w-0">
+                                            <span class="block truncate text-xs font-semibold text-slate-800">${escapeHTML(groupText(group, 'name'))}</span>
+                                            <span class="mt-0.5 block truncate font-mono text-[10px] text-slate-500">${escapeHTML(group.handle || '')}</span>
+                                        </span>
+                                    </label>
+                                `).join('')}
+                                ${repostGroups.length ? '' : `<p class="px-2 py-3 text-xs text-slate-500">${t('home_feed_repost_select_group_required')}</p>`}
+                            </div>
+                            <p id="browse-repost-group-required" role="status" class="mt-2 text-xs font-semibold text-rose-600">${t('home_feed_repost_select_group_required')}</p>
+                        </section>
+                        <button id="browse-repost-instant-button" type="button" disabled onclick="publishBrowseRepost('${type}', '${escapeHTML(itemId)}', '${escapeHTML(groupId)}')" class="flex w-full items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-left transition-colors hover:border-emerald-400 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">
                             <i class="fa-solid fa-retweet mt-0.5 text-emerald-700" aria-hidden="true"></i>
                             <span>
                                 <span class="block text-sm font-bold text-slate-900">${t('browse_repost_instantly')}</span>
@@ -15707,14 +16081,14 @@
                             </span>
                         </button>
                         <div class="rounded-xl border border-slate-200 p-4">
-                            <button id="browse-repost-quote-button" type="button" aria-expanded="false" aria-controls="browse-repost-thoughts-composer" onclick="showBrowseRepostThoughts()" class="flex w-full items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                            <button id="browse-repost-quote-button" type="button" disabled aria-expanded="false" aria-controls="browse-repost-thoughts-composer" onclick="showBrowseRepostThoughts()" class="flex w-full items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50">
                                 <i class="fa-regular fa-comment-dots text-primary-700" aria-hidden="true"></i>
                                 <span class="text-sm font-bold text-slate-900">${t('browse_repost_quote')}</span>
                             </button>
                             <form id="browse-repost-thoughts-composer" hidden onsubmit="publishBrowseRepost('${type}', '${escapeHTML(itemId)}', '${escapeHTML(groupId)}', event)" class="mt-4">
                                 <label for="browse-repost-thoughts" class="mb-1.5 block text-xs font-semibold text-slate-700">${t('browse_repost_thoughts_label')}</label>
                                 <textarea id="browse-repost-thoughts" name="thoughts" rows="3" maxlength="1000" placeholder="${t('browse_repost_thoughts_placeholder')}" class="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-primary-500 focus:ring-4 focus:ring-primary-100"></textarea>
-                                <button type="submit" class="mt-3 w-full rounded-xl bg-primary-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">${t('browse_repost_share_feed')}</button>
+                                <button id="browse-repost-share-button" type="submit" disabled class="mt-3 w-full rounded-xl bg-primary-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">${t('browse_repost_share_feed')}</button>
                             </form>
                         </div>
                     </div>
@@ -15726,6 +16100,7 @@
             });
             document.getElementById('modal-container').appendChild(modal);
             document.addEventListener('keydown', handleBrowseRepostModalKeydown);
+            updateBrowseRepostSelection();
             document.getElementById('browse-repost-instant-button').focus({ preventScroll: true });
         }
 
@@ -15735,6 +16110,14 @@
             if (!community) {
                 closeBrowseRepostModal();
                 showToast(t('home_feed_destination_error'), 'info');
+                return;
+            }
+            const selectedIds = getSelectedBrowseRepostGroupIds();
+            const memberGroups = new Map(getProfileGroups().map(group => [group.id, group]));
+            const selectedGroups = selectedIds.map(id => memberGroups.get(id)).filter(Boolean);
+            if (!selectedGroups.length) {
+                updateBrowseRepostSelection();
+                showToast(t('home_feed_repost_select_group_required'), 'info');
                 return;
             }
 
@@ -15773,8 +16156,7 @@
                 : localizedProjectText(project, 'title');
             const thoughts = String(document.getElementById('browse-repost-thoughts')?.value || '').trim();
             const roleKey = state.currentUser.role === 'ngo' ? 'group_role_ngo' : 'group_role_member';
-            const newPost = {
-                id: `post_browse_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            const basePost = {
                 author: state.currentUser.name,
                 role: t(roleKey),
                 roleKey,
@@ -15789,25 +16171,70 @@
                 dateKey: 'group_now',
                 createdAt: Date.now()
             };
+            let repostedPost = null;
             if (isPost) {
-                newPost.repostedPost = {
+                const originalText = groupPostText(sourcePost, 'text')
+                    || (sourcePostProject ? localizedProjectText(sourcePostProject, 'title') : '')
+                    || (sourcePostEvent ? groupEventText(sourcePostEvent, 'title') : '');
+                repostedPost = {
                     author: groupPostText(sourcePost, 'author') || state.currentUser.name,
                     authorPhoto: sourcePost.authorPhoto || state.currentUser.avatar,
                     groupName: groupText(postGroup, 'name'),
-                    text: groupPostText(sourcePost, 'text')
-                        || (sourcePostProject ? localizedProjectText(sourcePostProject, 'title') : '')
-                        || (sourcePostEvent ? groupEventText(sourcePostEvent, 'title') : ''),
-                    image: sourcePost.image || sourcePostProject?.coverImage || sourcePostEvent?.image || null
+                    text: originalText,
+                    image: sourcePost.image || sourcePostProject?.coverImage || sourcePostEvent?.image || null,
+                    groupId: postGroup.id
                 };
             }
-            community.posts.unshift(newPost);
+
+            const repostBatchId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            selectedGroups.forEach((targetGroup, index) => {
+                const postId = `post_browse_${repostBatchId}_${index}`;
+                const targetPost = {
+                    ...basePost,
+                    id: postId,
+                    groupId: targetGroup.id,
+                    targetGroupId: targetGroup.id,
+                    ...(repostedPost ? { repostedPost: { ...repostedPost } } : {})
+                };
+                targetGroup.posts = targetGroup.posts || [];
+                targetGroup.posts.unshift(targetPost);
+                community.posts.unshift({
+                    ...targetPost,
+                    id: `post_browse_feed_${repostBatchId}_${index}`,
+                    groupId: community.id
+                });
+                if (isPost) {
+                    state.profilePosts.unshift({
+                        id: `profile_repost_${postId}`,
+                        type: thoughts ? 'quote' : 'repost',
+                        textEs: currentLang === 'es' ? thoughts : '',
+                        textEn: currentLang === 'en' ? thoughts : '',
+                        dateTime: profilePostDateTime(),
+                        likes: 0,
+                        reposts: 0,
+                        shares: 0,
+                        comments: [],
+                        likedByCurrentUser: false,
+                        groupId: targetGroup.id,
+                        repostedPost: {
+                            author: repostedPost.author,
+                            handle: sourcePost.authorHandle || sourcePost.handle || '',
+                            avatar: repostedPost.authorPhoto,
+                            dateTime: groupPostText(sourcePost, 'date') || '',
+                            text: repostedPost.text,
+                            image: repostedPost.image,
+                            groupId: postGroup.id
+                        }
+                    });
+                }
+            });
             closeBrowseRepostModal();
             state.homeFeedTab = 'for-you';
             if (currentScreen === 'home') {
                 selectedCommunityCategory = null;
-                renderApp();
             }
-            showToast(t(isOrganization ? 'ngo_repost_success' : 'browse_repost_success'), 'success');
+            renderApp();
+            showToast(t('browse_repost_groups_success').replace('{count}', String(selectedGroups.length)), 'success');
         }
 
         function renderBrowsePage(canvas) {
