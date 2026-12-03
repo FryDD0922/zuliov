@@ -1005,6 +1005,11 @@
                 profile_view_details: "Ver detalles",
                 profile_activity_title: "Publicaciones y Actividad",
                 profile_activity_subtitle: "Publicaciones, aportes y avances que compartes con tu comunidad.",
+                profile_activity_tab_personal: "Personal y Personas",
+                profile_activity_tab_groups: "Grupos",
+                profile_activity_personal_empty: "Aún no hay publicaciones personales ni interacciones con personas.",
+                profile_activity_groups_empty: "Aún no hay publicaciones ni reposts en grupos.",
+                profile_activity_group_post: "Publicación del grupo",
                 profile_activity_reposted: "↻ Reposteado",
                 profile_activity_quoted: "↻ Publicación citada",
                 profile_post_placeholder: "¿Qué te gustaría compartir?",
@@ -2097,6 +2102,11 @@
                 profile_view_details: "View details",
                 profile_activity_title: "Activity & Posts",
                 profile_activity_subtitle: "Posts, contributions, and progress you share with your community.",
+                profile_activity_tab_personal: "Personal & People",
+                profile_activity_tab_groups: "Groups",
+                profile_activity_personal_empty: "There are no personal posts or interactions with people yet.",
+                profile_activity_groups_empty: "There are no group posts or reposts yet.",
+                profile_activity_group_post: "Group post",
                 profile_activity_reposted: "↻ Reposted",
                 profile_activity_quoted: "↻ Quoted post",
                 profile_post_placeholder: "What would you like to share?",
@@ -3459,6 +3469,7 @@
         const state = {
             homeFeedTab: 'for-you',
             homeFeedContentTab: 'groups',
+            profileActivityTab: 'personal',
             homeFeedDraft: '',
             homeFeedImagePreviewUrl: null,
             reportedOrganizationIds: [],
@@ -3635,6 +3646,49 @@
             ],
 
             profilePosts: [
+                {
+                    id: 'profile_post_personal_welcome',
+                    type: 'post',
+                    authorId: 'sarah_donor_102',
+                    textEs: 'Cada avance verificable nos acerca a un futuro con agua segura. Gracias a la comunidad de Kitui por hacerlo posible.',
+                    textEn: 'Every verifiable milestone brings us closer to a future with safe water. Thank you to the Kitui community for making it possible.',
+                    dateTime: '22 ene 2026 · 10:30',
+                    likes: 12,
+                    reposts: 0,
+                    shares: 1,
+                    comments: [{
+                        id: 'profile_comment_personal_welcome',
+                        author: 'Amara Okezie',
+                        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
+                        text: 'Thank you for sharing this update with everyone!',
+                        likes: 2
+                    }],
+                    likedByCurrentUser: false,
+                    groupId: null
+                },
+                {
+                    id: 'profile_repost_personal_people',
+                    type: 'repost',
+                    authorId: 'sarah_donor_102',
+                    textEs: 'Una gran iniciativa liderada por la comunidad.',
+                    textEn: 'A great initiative led by the community.',
+                    dateTime: '21 ene 2026 · 15:10',
+                    likes: 5,
+                    reposts: 0,
+                    shares: 0,
+                    comments: [],
+                    likedByCurrentUser: false,
+                    groupId: null,
+                    repostedPost: {
+                        author: 'Amara Okezie',
+                        handle: '@amaraokezie',
+                        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
+                        dateTime: '21 ene 2026 · 13:45',
+                        textEs: 'Las familias de Kitui se unieron para cuidar las nuevas fuentes de agua.',
+                        textEn: 'Kitui families came together to care for their new water sources.',
+                        groupId: null
+                    }
+                },
                 {
                     id: 'profile_post_welcome',
                     type: 'repost',
@@ -10326,6 +10380,7 @@
                     groupId: null
                 });
                 state.homeFeedContentTab = 'people';
+                state.profileActivityTab = 'personal';
             } else {
                 const roleKey = state.currentUser.role === 'ngo' ? 'group_role_ngo' : 'group_role_member';
                 destination.posts.unshift({
@@ -10340,6 +10395,26 @@
                     dateKey: 'group_now',
                     createdAt
                 });
+                state.profilePosts.unshift({
+                    id: `profile_post_${createdAt}`,
+                    type: 'post',
+                    authorId: state.currentUser.id,
+                    author: state.currentUser.name,
+                    handle: state.currentUser.handle || '@' + state.currentUser.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+                    avatar: state.currentUser.avatar,
+                    textEs: currentLang === 'es' ? text : '',
+                    textEn: currentLang === 'en' ? text : '',
+                    image: state.homeFeedImagePreviewUrl || null,
+                    dateTime: profilePostDateTime(),
+                    createdAt,
+                    likes: 0,
+                    reposts: 0,
+                    shares: 0,
+                    comments: [],
+                    likedByCurrentUser: false,
+                    groupId: destination.id
+                });
+                state.profileActivityTab = 'groups';
             }
             state.homeFeedTab = 'for-you';
             state.homeFeedDraft = '';
@@ -12741,8 +12816,9 @@
                 showToast(t('group_post_empty_error'), 'info');
                 return;
             }
+            const createdAt = Date.now();
             group.posts.unshift({
-                id: `post_${Date.now()}`,
+                id: `post_${createdAt}`,
                 author: state.currentUser.name,
                 role: t(roleKey),
                 roleKey,
@@ -12752,8 +12828,27 @@
                 comments: [],
                 date: t('group_now'),
                 dateKey: 'group_now',
-                createdAt: Date.now()
+                createdAt
             });
+            state.profilePosts.unshift({
+                id: `profile_post_${createdAt}`,
+                type: 'post',
+                authorId: state.currentUser.id,
+                author: state.currentUser.name,
+                handle: state.currentUser.handle || '@' + state.currentUser.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+                avatar: state.currentUser.avatar,
+                textEs: currentLang === 'es' ? text : '',
+                textEn: currentLang === 'en' ? text : '',
+                dateTime: profilePostDateTime(),
+                createdAt,
+                likes: 0,
+                reposts: 0,
+                shares: 0,
+                comments: [],
+                likedByCurrentUser: false,
+                groupId
+            });
+            state.profileActivityTab = 'groups';
             renderApp();
             showToast(t('group_post_success'), 'success');
         }
@@ -14960,7 +15055,13 @@
                             <h3 id="profile-activity-title" class="text-lg font-black tracking-tight text-slate-900">${t('profile_activity_title')}</h3>
                             <p class="mt-1 text-xs text-slate-500">${t('profile_activity_subtitle')}</p>
                         </div>
-                        <div id="profile-activity-feed" class="space-y-4" role="feed" aria-label="${t('profile_activity_title')}"></div>
+                        <div role="tablist" aria-label="${t('profile_activity_title')}" class="grid grid-cols-2 border-b border-slate-200">
+                            <button type="button" id="profile-activity-tab-personal" role="tab" aria-selected="${state.profileActivityTab === 'personal'}" aria-controls="profile-activity-panel" tabindex="${state.profileActivityTab === 'personal' ? '0' : '-1'}" onkeydown="handleProfileActivityTabKeydown(event)" onclick="setProfileActivityTab('personal')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.profileActivityTab === 'personal' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('profile_activity_tab_personal')}</button>
+                            <button type="button" id="profile-activity-tab-groups" role="tab" aria-selected="${state.profileActivityTab === 'groups'}" aria-controls="profile-activity-panel" tabindex="${state.profileActivityTab === 'groups' ? '0' : '-1'}" onkeydown="handleProfileActivityTabKeydown(event)" onclick="setProfileActivityTab('groups')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.profileActivityTab === 'groups' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('profile_activity_tab_groups')}</button>
+                        </div>
+                        <div id="profile-activity-panel" role="tabpanel" aria-labelledby="profile-activity-tab-${state.profileActivityTab}">
+                            <div id="profile-activity-feed" class="space-y-4" role="feed" aria-label="${state.profileActivityTab === 'personal' ? t('profile_activity_tab_personal') : t('profile_activity_tab_groups')}"></div>
+                        </div>
                     </section>
 
                 </div>
@@ -15034,7 +15135,25 @@
         function renderProfileActivityFeed() {
             const list = document.getElementById('profile-activity-feed');
             if (!list) return;
-            list.innerHTML = getProfileActivityPosts().map(renderProfileActivityPost).join('');
+            const posts = getProfileActivityPosts().filter(post => state.profileActivityTab === 'groups'
+                ? post.groupId != null
+                : post.groupId == null);
+            list.innerHTML = posts.length
+                ? posts.map(renderProfileActivityPost).join('')
+                : `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">${t(state.profileActivityTab === 'groups' ? 'profile_activity_groups_empty' : 'profile_activity_personal_empty')}</p>`;
+        }
+
+        function setProfileActivityTab(tab) {
+            state.profileActivityTab = tab;
+            renderApp();
+        }
+
+        function handleProfileActivityTabKeydown(event) {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            const nextTab = event.currentTarget.id === 'profile-activity-tab-personal' ? 'groups' : 'personal';
+            setProfileActivityTab(nextTab);
+            document.getElementById(`profile-activity-tab-${nextTab}`).focus();
         }
 
         function renderProfileActivityPost(post) {
@@ -15093,7 +15212,7 @@
                                     </div>
                                 </details>
                             </div>
-                            <p class="mt-1 text-[10px] font-semibold text-slate-500">${isDirectPost ? t('profile_activity_personal_post') : `<i class="fa-solid fa-retweet mr-1" aria-hidden="true"></i>${post.text ? t('profile_activity_quoted') : t('profile_activity_reposted')}`}</p>
+                            <p class="mt-1 text-[10px] font-semibold text-slate-500">${isDirectPost ? t(post.groupId ? 'profile_activity_group_post' : 'profile_activity_personal_post') : `<i class="fa-solid fa-retweet mr-1" aria-hidden="true"></i>${post.text ? t('profile_activity_quoted') : t('profile_activity_reposted')}`}</p>
                             ${post.text ? `<p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200">${escapeHTML(post.text)}</p>` : ''}
                             ${isDirectPost && post.image ? `<img src="${escapeHTML(post.image)}" alt="${escapeHTML(t('home_feed_post_image'))}" class="mt-3 max-h-96 w-full rounded-xl object-cover">` : ''}
                             ${quoteCard}
@@ -15194,6 +15313,7 @@
                 groupId: original.groupId,
                 repostedPost: { ...original }
             });
+            state.profileActivityTab = original.groupId ? 'groups' : 'personal';
             state.activeQuotePostId = null;
             renderProfileActivityFeed();
             showToast(t('profile_post_quote_published'), 'success');
@@ -16203,31 +16323,37 @@
                     id: `post_browse_feed_${repostBatchId}_${index}`,
                     groupId: community.id
                 });
-                if (isPost) {
-                    state.profilePosts.unshift({
-                        id: `profile_repost_${postId}`,
-                        type: thoughts ? 'quote' : 'repost',
-                        textEs: currentLang === 'es' ? thoughts : '',
-                        textEn: currentLang === 'en' ? thoughts : '',
-                        dateTime: profilePostDateTime(),
-                        likes: 0,
-                        reposts: 0,
-                        shares: 0,
-                        comments: [],
-                        likedByCurrentUser: false,
-                        groupId: targetGroup.id,
-                        repostedPost: {
-                            author: repostedPost.author,
-                            handle: sourcePost.authorHandle || sourcePost.handle || '',
-                            avatar: repostedPost.authorPhoto,
-                            dateTime: groupPostText(sourcePost, 'date') || '',
-                            text: repostedPost.text,
-                            image: repostedPost.image,
-                            groupId: postGroup.id
-                        }
-                    });
-                }
+                state.profilePosts.unshift({
+                    id: `profile_repost_${postId}`,
+                    type: thoughts ? 'quote' : 'repost',
+                    textEs: currentLang === 'es' ? thoughts : '',
+                    textEn: currentLang === 'en' ? thoughts : '',
+                    dateTime: profilePostDateTime(),
+                    likes: 0,
+                    reposts: 0,
+                    shares: 0,
+                    comments: [],
+                    likedByCurrentUser: false,
+                    groupId: targetGroup.id,
+                    repostedPost: isPost ? {
+                        author: repostedPost.author,
+                        handle: sourcePost.authorHandle || sourcePost.handle || '',
+                        avatar: repostedPost.authorPhoto,
+                        dateTime: groupPostText(sourcePost, 'date') || '',
+                        text: repostedPost.text,
+                        image: repostedPost.image,
+                        groupId: postGroup.id
+                    } : {
+                        author: isOrganization ? organization.name : sourceGroup ? groupText(sourceGroup, 'name') : state.currentUser.name,
+                        avatar: isOrganization ? organization.logoUrl : sourceGroup?.avatar || sourceGroup?.banner || '',
+                        dateTime: '',
+                        title,
+                        image: project?.coverImage || organization?.coverImage || sourceEvent?.image || null,
+                        groupId: sourceGroup?.id || postGroup?.id || null
+                    }
+                });
             });
+            state.profileActivityTab = 'groups';
             closeBrowseRepostModal();
             state.homeFeedTab = 'for-you';
             if (currentScreen === 'home') {
