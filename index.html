@@ -314,6 +314,31 @@
             'https://xhcevgzyzyzeaocugnfk.supabase.co',
             'sb_publishable_hSPuVgJCOzIpPTHS9uoFEw_yoDIHFx6'
         );
+
+        async function uploadUserFile(file, fileName = file?.name) {
+            if (!file || typeof fileName !== 'string') {
+                throw new TypeError('A file and filename are required.');
+            }
+
+            const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
+            if (userError) throw userError;
+            if (!user) throw new Error('You must be signed in to upload files.');
+
+            const safeFileName = fileName
+                .split(/[\\/]/)
+                .pop()
+                .replace(/[^a-zA-Z0-9._-]/g, '_');
+            if (!safeFileName || safeFileName === '.' || safeFileName === '..') {
+                throw new Error('The filename is invalid.');
+            }
+
+            const path = `${user.id}/${safeFileName}`;
+            const { data, error } = await window.supabaseClient.storage
+                .from('user-uploads')
+                .upload(path, file, { upsert: true });
+            if (error) throw error;
+            return data.path;
+        }
     </script>
 
     <script>
@@ -621,12 +646,7 @@
                 home_feed_personal_post_success: "Tu publicación se añadió a tu feed personal.",
                 home_feed_media_preview: "Vista previa de la imagen",
                 home_feed_media_type_error: "Selecciona un archivo de imagen.",
-                home_feed_following_empty: "Aún no sigues grupos u organizaciones con publicaciones en el feed.",
-                home_feed_groups: "Grupos",
-                home_feed_people: "Personas",
-                home_feed_content_filter: "Filtrar contenido del feed",
-                home_feed_people_empty: "Todavía no hay publicaciones personales en el feed.",
-                home_feed_people_following_empty: "Aún no sigues a personas con publicaciones personales en el feed.",
+                home_feed_following_empty: "Aún no sigues grupos, organizaciones o personas con publicaciones en el feed.",
                 home_feed_posted_in: "Publicado en:",
                 profile_activity_personal_post: "Publicación personal pública",
                 home_feed_like: "Me gusta",
@@ -849,6 +869,10 @@
                 register_handle: "Nombre de usuario (@)",
                 register_handle_required: "El nombre de usuario es obligatorio.",
                 register_handle_taken: "Este @handle ya está en uso por un usuario, grupo, movimiento cívico u organización.",
+                register_checking_username: "Comprobando disponibilidad del nombre de usuario...",
+                register_email_taken: "Ya existe una cuenta con este correo electrónico. Inicia sesión o usa otro correo.",
+                register_signup_failed: "No se pudo completar el registro. Inténtalo de nuevo.",
+                register_confirmation_required: "¡Cuenta creada! Revisa tu correo y confirma la dirección antes de iniciar sesión.",
                 register_organization_name: "Nombre de la organización",
                 register_id: "Registro / Identificación fiscal",
                 register_country: "País",
@@ -1718,12 +1742,7 @@
                 home_feed_personal_post_success: "Your post has been added to your personal feed.",
                 home_feed_media_preview: "Image preview",
                 home_feed_media_type_error: "Select an image file.",
-                home_feed_following_empty: "You are not following any groups or organizations with posts in the feed yet.",
-                home_feed_groups: "Groups",
-                home_feed_people: "People",
-                home_feed_content_filter: "Filter feed content",
-                home_feed_people_empty: "There are no personal posts in the feed yet.",
-                home_feed_people_following_empty: "You are not following any people with personal posts in the feed yet.",
+                home_feed_following_empty: "You are not following any groups, organizations, or people with posts in the feed yet.",
                 home_feed_posted_in: "Posted in:",
                 profile_activity_personal_post: "Public personal post",
                 home_feed_like: "Like",
@@ -1946,6 +1965,10 @@
                 register_handle: "Username / Handle (@)",
                 register_handle_required: "A username is required.",
                 register_handle_taken: "This @handle is already in use by a user, group, civic movement, or organization.",
+                register_checking_username: "Checking username availability...",
+                register_email_taken: "An account already exists for this email. Sign in or use another email address.",
+                register_signup_failed: "We couldn't complete your registration. Please try again.",
+                register_confirmation_required: "Account created! Check your email and confirm your address before signing in.",
                 register_organization_name: "Organization name",
                 register_id: "Registration / Tax ID",
                 register_country: "Country",
@@ -3468,7 +3491,6 @@
         // Global State
         const state = {
             homeFeedTab: 'for-you',
-            homeFeedContentTab: 'groups',
             profileActivityTab: 'personal',
             homeFeedDraft: '',
             homeFeedImagePreviewUrl: null,
@@ -7397,6 +7419,8 @@
         let registrationDraft = {};
         let registrationStep = 1;
         let registrationProfileDraft = {};
+        let registrationSupabaseUserId = null;
+        let registrationSignupCompleted = false;
         let registerTrigger = null;
         let registrationCountryActiveIndex = -1;
         const registrationCountryRequiredMessage = () => currentLang === 'es'
@@ -7427,17 +7451,14 @@
         }
 
         function openRegisterModal(trigger) {
-            registrationDraft = {
-                firstName: 'Sarah',
-                lastName: 'Miller',
-                email: 'sarah.miller@zuliov.com',
-                password: 'SecurePassword123'
-            };
+            registrationDraft = {};
             registrationStep = 1;
+            registrationSupabaseUserId = null;
+            registrationSignupCompleted = false;
             registrationProfileDraft = {
-                avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
-                coverImage: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1600&q=85',
-                bio: 'Impact Investor & Philanthropic Advisor focusing on clean water technology and verifiable ESG compliance in East Africa.'
+                avatar: '',
+                coverImage: '',
+                bio: ''
             };
             registerTrigger = trigger instanceof HTMLElement
                 ? trigger
@@ -7459,6 +7480,8 @@
             registrationStep = 1;
             registrationDraft = {};
             registrationProfileDraft = {};
+            registrationSupabaseUserId = null;
+            registrationSignupCompleted = false;
         }
 
         function captureRegistrationDraft() {
@@ -7636,6 +7659,7 @@
                                 <input class="${fieldClass}" type="password" name="password" autocomplete="new-password" minlength="8" value="${value('password')}" required>
                                 <span class="mt-1.5 block text-[11px] font-normal text-slate-500">${t('register_password_hint')}</span>
                             </label>
+                            <p id="register-status" class="hidden text-xs" role="status" aria-live="polite"></p>
                             <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/20 transition hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
                                 ${t('register_create_account')}<i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
                             </button>
@@ -7748,7 +7772,16 @@
             reader.readAsDataURL(file);
         }
 
-        function submitRegistration(event) {
+        function setRegistrationFeedback(message, isError = false) {
+            const status = document.getElementById('register-status');
+            if (!status) return;
+            status.textContent = message;
+            status.classList.remove('hidden', 'text-rose-600', 'text-emerald-700', 'text-slate-500');
+            status.classList.add(isError ? 'text-rose-600' : 'text-slate-500');
+            status.setAttribute('role', isError ? 'alert' : 'status');
+        }
+
+        async function submitRegistration(event) {
             event.preventDefault();
             captureRegistrationDraft();
             const handle = normalizeGroupHandle(registrationDraft.handle);
@@ -7759,9 +7792,78 @@
                 document.getElementById('register-handle')?.focus();
                 return;
             }
-            registrationStep = 2;
-            renderRegisterModal();
-            document.getElementById('register-avatar-url')?.focus();
+
+            const form = event.currentTarget;
+            const controls = Array.from(form.elements);
+            const firstName = String(registrationDraft.firstName || '').trim();
+            const lastName = String(registrationDraft.lastName || '').trim();
+            const email = String(registrationDraft.email || '').trim();
+            const password = String(registrationDraft.password || '');
+            const username = handle.slice(1);
+            controls.forEach(control => {
+                control.disabled = true;
+            });
+
+            try {
+                setRegistrationFeedback(t('register_checking_username'));
+                const { data: usernameAvailable, error: usernameError } = await window.supabaseClient
+                    .rpc('is_username_available', { candidate_username: username });
+                if (usernameError) throw usernameError;
+                if (!usernameAvailable) {
+                    updateRegistrationHandleField();
+                    setRegistrationFeedback(t('register_handle_taken'), true);
+                    document.getElementById('register-handle')?.focus();
+                    return;
+                }
+
+                const { data, error } = await window.supabaseClient.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        data: {
+                            first_name: firstName,
+                            last_name: lastName,
+                            username
+                        },
+                        emailRedirectTo: window.location.origin
+                    }
+                });
+                if (error) throw error;
+                if (!data.user) throw new Error('Supabase did not return the registered user.');
+
+                registrationSupabaseUserId = data.user.id;
+                registrationSignupCompleted = true;
+                registrationDraft.password = '';
+                const passwordInput = form.elements.namedItem('password');
+                if (passwordInput) passwordInput.value = '';
+
+                if (!data.session) {
+                    setRegistrationFeedback(t('register_confirmation_required'));
+                    return;
+                }
+
+                registrationStep = 2;
+                renderRegisterModal();
+                document.getElementById('register-avatar-url')?.focus();
+            } catch (error) {
+                const errorText = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
+                const message = errorText.includes('email_exists')
+                    || errorText.includes('already registered')
+                    || errorText.includes('user_already_exists')
+                    ? t('register_email_taken')
+                    : errorText.includes('profiles_username')
+                        || errorText.includes('duplicate key')
+                        || errorText.includes('unique constraint')
+                        ? t('register_handle_taken')
+                        : t('register_signup_failed');
+                setRegistrationFeedback(message, true);
+            } finally {
+                if (!registrationSignupCompleted) {
+                    controls.forEach(control => {
+                        control.disabled = false;
+                    });
+                }
+            }
         }
 
         function finishRegistration(event) {
@@ -7775,6 +7877,12 @@
                 document.getElementById('register-handle')?.focus();
                 return;
             }
+            if (!registrationSupabaseUserId) {
+                registrationStep = 1;
+                renderRegisterModal();
+                setRegistrationFeedback(t('register_signup_failed'), true);
+                return;
+            }
             const bio = String(registrationProfileDraft.bio || '').slice(0, 160);
             const email = String(registrationDraft.email || '').trim();
             const firstName = String(registrationDraft.firstName || '').trim();
@@ -7785,7 +7893,7 @@
             }
             state.currentUser = {
                 ...defaultUserProfile,
-                id: `user_${Date.now()}`,
+                id: registrationSupabaseUserId,
                 name,
                 handle,
                 role: 'donor',
@@ -10127,24 +10235,21 @@
                 .filter(post => !post.groupId
                     && (state.homeFeedTab !== 'following'
                         || Boolean(state.profileNetworkFollowing[post.authorId])));
-            const feedPosts = state.homeFeedContentTab === 'groups'
-                ? [
-                    ...groupFeedPosts.map(entry => ({ ...entry, type: 'group' })),
-                    ...groupActivityPosts.map(entry => ({ ...entry, type: 'profile' }))
-                ].sort((first, second) =>
-                    (second.post?.createdAt || Date.parse(second.profilePost?.dateTime || '') || 0)
-                    - (first.post?.createdAt || Date.parse(first.profilePost?.dateTime || '') || 0))
-                : peopleFeedPosts.map(profilePost => ({ profilePost, type: 'profile' }));
+            const feedPosts = [
+                ...groupFeedPosts.map(entry => ({ ...entry, type: 'group' })),
+                ...groupActivityPosts.map(entry => ({ ...entry, type: 'profile' })),
+                ...peopleFeedPosts.map(profilePost => ({ profilePost, type: 'profile' }))
+            ].sort((first, second) =>
+                (second.post?.createdAt || second.profilePost?.createdAt || Date.parse(second.profilePost?.dateTime || '') || 0)
+                - (first.post?.createdAt || first.profilePost?.createdAt || Date.parse(first.profilePost?.dateTime || '') || 0));
             const renderFeedPost = entry => entry.type === 'group'
                 ? renderHomeFeedPost(entry.group, entry.post)
                 : renderProfileActivityPost(entry.profilePost);
             const featuredFeedPosts = feedPosts.slice(0, 2);
             const remainingFeedPosts = feedPosts.slice(2);
-            const emptyFeedMessage = state.homeFeedContentTab === 'people'
-                ? (state.homeFeedTab === 'following' ? t('home_feed_people_following_empty') : t('home_feed_people_empty'))
-                : selectedCommunityCategory
-                    ? (categoryGroups.length ? t('home_feed_no_category_posts') : t('home_feed_category_empty'))
-                    : (state.homeFeedTab === 'following' ? t('home_feed_following_empty') : t('home_feed_empty'));
+            const emptyFeedMessage = selectedCommunityCategory
+                ? (categoryGroups.length ? t('home_feed_no_category_posts') : t('home_feed_category_empty'))
+                : (state.homeFeedTab === 'following' ? t('home_feed_following_empty') : t('home_feed_empty'));
             const upcomingFeedEvents = state.groups.filter(canDiscoverGroup).flatMap(group =>
                 (group.upcomingEvents || []).map(event => ({ group, event }))
             ).slice(0, 2);
@@ -10240,11 +10345,7 @@
                         <button type="button" id="home-feed-tab-for-you" role="tab" aria-selected="${state.homeFeedTab === 'for-you'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedTab === 'for-you' ? '0' : '-1'}" onkeydown="handleHomeFeedTabKeydown(event)" onclick="setHomeFeedTab('for-you')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.homeFeedTab === 'for-you' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('home_feed_for_you')}</button>
                         <button type="button" id="home-feed-tab-following" role="tab" aria-selected="${state.homeFeedTab === 'following'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedTab === 'following' ? '0' : '-1'}" onkeydown="handleHomeFeedTabKeydown(event)" onclick="setHomeFeedTab('following')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.homeFeedTab === 'following' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('home_feed_following')}</button>
                     </div>
-                    <div role="tablist" aria-label="${t('home_feed_content_filter')}" class="inline-flex w-full rounded-xl bg-slate-100 p-1" >
-                        <button type="button" id="home-feed-filter-groups" role="tab" aria-selected="${state.homeFeedContentTab === 'groups'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedContentTab === 'groups' ? '0' : '-1'}" onkeydown="handleHomeFeedContentTabKeydown(event)" onclick="setHomeFeedContentTab('groups')" class="flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${state.homeFeedContentTab === 'groups' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">${t('home_feed_groups')}</button>
-                        <button type="button" id="home-feed-filter-people" role="tab" aria-selected="${state.homeFeedContentTab === 'people'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedContentTab === 'people' ? '0' : '-1'}" onkeydown="handleHomeFeedContentTabKeydown(event)" onclick="setHomeFeedContentTab('people')" class="flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${state.homeFeedContentTab === 'people' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">${t('home_feed_people')}</button>
-                    </div>
-                    ${state.homeFeedContentTab === 'groups' ? `<form onsubmit="publishHomeFeedPost(event)" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle sm:p-5">
+                    <form onsubmit="publishHomeFeedPost(event)" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle sm:p-5">
                         ${renderHomeFeedDestinationPicker()}
                         <label class="sr-only" for="home-feed-create-text">${t('home_feed_create_placeholder')}</label>
                         <textarea id="home-feed-create-text" name="text" required maxlength="1200" rows="3" oninput="state.homeFeedDraft = this.value" placeholder="${escapeHTML(t('home_feed_create_placeholder'))}" class="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100">${escapeHTML(state.homeFeedDraft)}</textarea>
@@ -10264,8 +10365,8 @@
                                 <i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>${t('home_feed_post')}
                             </button>
                         </div>
-                    </form>` : ''}
-                    <div id="home-feed-panel" role="tabpanel" aria-labelledby="home-feed-filter-${state.homeFeedContentTab}" class="space-y-4">
+                    </form>
+                    <div id="home-feed-panel" role="tabpanel" aria-labelledby="home-feed-tab-${state.homeFeedTab}" class="space-y-4">
                         ${feedPosts.length
                             ? `<div class="space-y-4" role="feed" aria-label="${t('home_feed_title')}">${featuredFeedPosts.map(renderFeedPost).join('')}</div>`
                             : `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">${emptyFeedMessage}</p>`}
@@ -10319,7 +10420,7 @@
                             </button>
                         </section>
                     </aside>
-                    <div id="home-feed-more-panel" role="tabpanel" aria-labelledby="home-feed-filter-${state.homeFeedContentTab}" class="grid grid-cols-1 items-start gap-6 lg:col-span-12 lg:grid-cols-2">
+                    <div id="home-feed-more-panel" role="tabpanel" aria-labelledby="home-feed-tab-${state.homeFeedTab}" class="grid grid-cols-1 items-start gap-6 lg:col-span-12 lg:grid-cols-2">
                         ${remainingFeedPosts.map(renderFeedPost).join('')}
                     </div>
                 </section>
@@ -10379,7 +10480,6 @@
                     likedByCurrentUser: false,
                     groupId: null
                 });
-                state.homeFeedContentTab = 'people';
                 state.profileActivityTab = 'personal';
             } else {
                 const roleKey = state.currentUser.role === 'ngo' ? 'group_role_ngo' : 'group_role_member';
@@ -10430,25 +10530,12 @@
             renderApp();
         }
 
-        function setHomeFeedContentTab(tab) {
-            state.homeFeedContentTab = tab;
-            renderApp();
-        }
-
         function handleHomeFeedTabKeydown(event) {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
             event.preventDefault();
             const nextTab = event.currentTarget.id === 'home-feed-tab-for-you' ? 'following' : 'for-you';
             setHomeFeedTab(nextTab);
             document.getElementById(`home-feed-tab-${nextTab}`).focus();
-        }
-
-        function handleHomeFeedContentTabKeydown(event) {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-            event.preventDefault();
-            const nextTab = event.currentTarget.id === 'home-feed-filter-groups' ? 'people' : 'groups';
-            setHomeFeedContentTab(nextTab);
-            document.getElementById(`home-feed-filter-${nextTab}`).focus();
         }
 
         function renderAdminToolsPanel() {
