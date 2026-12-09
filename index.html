@@ -1015,6 +1015,7 @@
                 org_proposal_close: "Cerrar propuesta",
                 org_proposal_saved: "La organización se envió al equipo de revisión y quedó pendiente de aprobación.",
                 org_proposal_error: "No se pudo guardar la propuesta. Inténtalo de nuevo.",
+                org_proposal_save_error: "No se pudo guardar la propuesta:",
                 org_proposal_leaders_error: "La organización se creó, pero no se pudieron guardar las invitaciones a sus líderes. Inténtalo de nuevo.",
                 org_proposal_retry: "Reintentar invitaciones",
                 leader_connections_load_error: "No se pudieron cargar tus conexiones. Inténtalo de nuevo.",
@@ -2136,6 +2137,7 @@
                 org_proposal_close: "Close proposal",
                 org_proposal_saved: "The organization was sent to the review team and is pending approval.",
                 org_proposal_error: "The proposal could not be saved. Please try again.",
+                org_proposal_save_error: "Could not save proposal:",
                 org_proposal_leaders_error: "The organization was created, but its leader invitations could not be saved. Please try again.",
                 org_proposal_retry: "Retry invitations",
                 leader_connections_load_error: "Your connections could not be loaded. Please try again.",
@@ -8367,7 +8369,7 @@
                 } catch (error) {
                     console.error(error);
                     if (submitButton) submitButton.disabled = false;
-                    showToast(`${t('org_proposal_error')}${error?.message ? ` (${error.message})` : ''}`, 'info');
+                    showToast(`${t('org_proposal_save_error')} ${error?.message || 'Unknown error'}`, 'info');
                     return;
                 }
             }
