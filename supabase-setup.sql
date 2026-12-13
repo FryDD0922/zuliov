@@ -1053,6 +1053,11 @@ insert into storage.buckets (id, name, public)
 values ('user-uploads', 'user-uploads', false)
 on conflict (id) do update set public = false;
 
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('organization-uploads', 'organization-uploads', true, 5242880)
+on conflict (id) do update
+set public = true, file_size_limit = 5242880;
+
 drop policy if exists "Users can read files in their own folder" on storage.objects;
 create policy "Users can read files in their own folder"
     on storage.objects
@@ -1082,6 +1087,16 @@ create policy "Users can upload files to their own folder"
     to authenticated
     with check (
         bucket_id = 'user-uploads'
+        and (storage.foldername(name))[1] = (select auth.uid()::text)
+    );
+
+drop policy if exists "Users can upload organization media to their own folder" on storage.objects;
+create policy "Users can upload organization media to their own folder"
+    on storage.objects
+    for insert
+    to authenticated
+    with check (
+        bucket_id = 'organization-uploads'
         and (storage.foldername(name))[1] = (select auth.uid()::text)
     );
 
