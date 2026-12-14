@@ -1570,6 +1570,9 @@
                 group_filter_cause: "Por Causa",
                 group_filter_community: "Por Comunidad",
                 group_filter_project: "Por Proyecto",
+                group_hide_my_groups: "Ocultar tus grupos",
+                group_show_my_groups: "Mostrar tus grupos",
+                group_your_group: "Tu grupo",
                 group_visibility_open: "Abierto",
                 group_visibility_community: "Comunidad",
                 group_type_cause: "Causa",
@@ -2763,6 +2766,9 @@
                 group_filter_cause: "By Cause",
                 group_filter_community: "By Community",
                 group_filter_project: "By Project",
+                group_hide_my_groups: "Hide my groups",
+                group_show_my_groups: "Show my groups",
+                group_your_group: "Your Group",
                 group_visibility_open: "Open",
                 group_visibility_community: "Community",
                 group_type_cause: "Cause",
@@ -4839,6 +4845,7 @@
             expandedGroupPostId: null,
             activeGroupId: null,
             groupFilter: 'all',
+            hideMyGroups: false,
             activeGroupSettingsId: null,
             activeSuggestedConnectionsTab: 'all',
             suggestedConnectionsQuery: ''
@@ -16079,12 +16086,18 @@
                 { id: 'community', label: t('group_filter_community') },
                 { id: 'project', label: t('group_filter_project') }
             ];
-            const visibleGroups = state.groups.filter(item =>
-                isGroupApproved(item)
-                && canDiscoverGroup(item)
-                && (state.groupFilter === 'all' || item.type === state.groupFilter)
-                && (!selectedCountryFilters.groups || getCountryCode(item.country, item.location) === selectedCountryFilters.groups)
+            const userGroupMembership = new Map(
+                state.groups.map(item => [item.id, isGroupMemberOrManager(item)])
             );
+            const visibleGroups = state.groups
+                .filter(item =>
+                    isGroupApproved(item)
+                    && canDiscoverGroup(item)
+                    && (!state.hideMyGroups || !userGroupMembership.get(item.id))
+                    && (state.groupFilter === 'all' || item.type === state.groupFilter)
+                    && (!selectedCountryFilters.groups || getCountryCode(item.country, item.location) === selectedCountryFilters.groups)
+                )
+                .sort((a, b) => Number(userGroupMembership.get(b.id)) - Number(userGroupMembership.get(a.id)));
 
             canvas.innerHTML = `
                 <section class="max-w-7xl mx-auto px-4 py-10 sm:px-6 lg:px-8">
@@ -16106,6 +16119,10 @@
                         ${filters.map(filter => `
                             <button type="button" onclick="setGroupFilter('${filter.id}')" aria-pressed="${state.groupFilter === filter.id}" class="rounded-full border px-4 py-2 text-xs font-bold transition-colors ${state.groupFilter === filter.id ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-primary-200 hover:text-primary-700'}">${filter.label}</button>
                         `).join('')}
+                        <button type="button" onclick="toggleHideMyGroups()" aria-pressed="${state.hideMyGroups}" class="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-colors ${state.hideMyGroups ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-slate-200 bg-white text-slate-600 hover:border-primary-200 hover:text-primary-700'}">
+                            <i class="fa-solid ${state.hideMyGroups ? 'fa-eye' : 'fa-eye-slash'}" aria-hidden="true"></i>
+                            ${t(state.hideMyGroups ? 'group_show_my_groups' : 'group_hide_my_groups')}
+                        </button>
                     </div>
 
                     ${visibleGroups.length ? `
@@ -16130,6 +16147,7 @@
                                                 ${item.category ? `<p class="text-[10px] font-mono font-bold uppercase tracking-wider text-primary-600">${escapeHTML(groupText(item, 'category'))}</p>` : ''}
                                                 <div class="flex flex-wrap items-center gap-2">
                                                     <h2 class="text-lg font-black text-slate-900">${escapeHTML(groupText(item, 'name'))}</h2>
+                                                    ${userGroupMembership.get(item.id) ? `<span class="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-primary-700 ring-1 ring-primary-200"><i class="fa-solid ${isCurrentAccountGroup(item) ? 'fa-crown' : 'fa-circle-check'}" aria-hidden="true"></i> ${t(isCurrentAccountGroup(item) ? 'group_your_group' : 'group_joined')}</span>` : ''}
                                                     ${item.official ? `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> ${t('group_verified_ngo')}</span>` : ''}
                                                 </div>
                                                 <p class="mt-1 font-mono text-[11px] font-semibold text-slate-500">${escapeHTML(item.handle)}</p>
@@ -16491,6 +16509,11 @@
 
         function setGroupFilter(filter) {
             state.groupFilter = filter;
+            renderApp();
+        }
+
+        function toggleHideMyGroups() {
+            state.hideMyGroups = !state.hideMyGroups;
             renderApp();
         }
 
