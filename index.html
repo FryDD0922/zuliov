@@ -1559,6 +1559,7 @@
                 group_channels_saved: "Canales del grupo guardados.",
                 group_channels_edit: "Editar canales",
                 group_channels_load_error: "No se pudieron cargar los canales de los grupos.",
+                group_channels_invalid_url: "Introduce una URL válida para cada canal.",
                 group_channel_https_error: "Los enlaces de canales deben usar HTTPS.",
                 group_channel_configured: "Configurado",
                 group_discord_url_label: "Enlace de invitación de Discord",
@@ -2776,6 +2777,7 @@
                 group_channels_saved: "Group channels saved.",
                 group_channels_edit: "Edit channels",
                 group_channels_load_error: "Group channels could not be loaded.",
+                group_channels_invalid_url: "Enter a valid URL for each channel.",
                 group_channel_https_error: "Channel links must use HTTPS.",
                 group_channel_configured: "Configured",
                 group_discord_url_label: "Discord Invite Link",
@@ -16561,6 +16563,14 @@
                         </div>
                         <div class="p-5 sm:p-8">
                             <p class="text-[15px] leading-relaxed text-slate-600 light-mode-description-strong">${escapeHTML(groupText(group, 'description'))}</p>
+                            ${(!['Private', 'Privado'].includes(group.visibility) || isGroupMemberOrManager(group)) && communityChannels.some(channel => channel.url) ? `
+                                <nav aria-label="${t('group_channels_aria')}" class="mt-4 flex flex-wrap gap-2">
+                                    ${communityChannels.filter(channel => channel.url).map(channel => `<a href="${escapeHTML(channel.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${channel.activeClass}">
+                                        ${channel.icon}
+                                        ${channel.label}
+                                    </a>`).join('')}
+                                </nav>
+                            ` : ''}
                             <section aria-labelledby="group-upcoming-events-title" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
                                 <div class="flex flex-wrap items-center justify-between gap-3">
                                     <h2 id="group-upcoming-events-title" class="text-xs font-black uppercase tracking-widest text-slate-800">${t('group_upcoming_events_title')}</h2>
@@ -16640,14 +16650,6 @@
                                     </div>
                                 </section>
                             </div>
-                            ${(!['Private', 'Privado'].includes(group.visibility) || isGroupMemberOrManager(group)) && communityChannels.some(channel => channel.url) ? `
-                                <nav aria-label="${t('group_channels_aria')}" class="mt-5 grid gap-3 sm:grid-cols-3">
-                                    ${communityChannels.filter(channel => channel.url).map(channel => `<a href="${escapeHTML(channel.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition-colors ${channel.activeClass}">
-                                        ${channel.icon}
-                                        ${channel.label}
-                                    </a>`).join('')}
-                                </nav>
-                            ` : ''}
                             <form onsubmit="publishGroupPost(event, '${group.id}')" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
                                 <label for="group-post-text" class="mb-2 block text-xs font-bold text-slate-700">${t('group_post_label')}</label>
                                 <textarea id="group-post-text" name="text" required maxlength="500" rows="3" oninput="updateGroupPostCharacterCount(this)" placeholder="${t('group_post_placeholder')}" class="w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"></textarea>
@@ -17735,6 +17737,7 @@
             const pendingRequests = state.groupJoinRequests.filter(request =>
                 request.groupId === group.id && request.status === 'pending'
             );
+            const groupChannelUrls = getGroupChannelUrls(group);
             container.innerHTML = `
                 <div class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="group-settings-title" onclick="if (event.target === event.currentTarget) closeModal()">
                     <section class="my-auto max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-floating sm:p-6" onclick="event.stopPropagation()">
@@ -17771,6 +17774,17 @@
                                     <img id="edit-group-banner-preview" src="${escapeHTML(group.banner || DEFAULT_GROUP_BANNER)}" alt="${t('group_banner_label')}" class="mt-3 h-16 w-full rounded-xl border border-slate-200 object-cover">
                                 </div>
                             </div>
+                            <fieldset class="rounded-xl border border-slate-200 p-4">
+                                <legend class="px-1 text-xs font-bold text-slate-700">${t('group_channels_optional')}</legend>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    ${groupChannelPlatforms.map(channel => `
+                                        <div>
+                                            <label for="edit-group-${channel.id}-url" class="mb-1 block text-xs font-semibold text-slate-600">${t(`group_${channel.id}_url_label`)}</label>
+                                            <input id="edit-group-${channel.id}-url" name="${channel.id}Url" type="url" inputmode="url" value="${escapeHTML(groupChannelUrls[channel.id])}" placeholder="${channel.id === 'discord' ? 'https://discord.gg/...' : channel.id === 'slack' ? 'https://join.slack.com/...' : 'https://chat.whatsapp.com/...'}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </fieldset>
                             <div>
                                 <label for="edit-group-handle" class="mb-1 block text-xs font-bold text-slate-700">${t('group_handle_label')}</label>
                                 <input id="edit-group-handle" name="handle" value="${escapeHTML(group.handle)}" required maxlength="41" oninput="updateGroupHandleField('edit-group-handle', 'edit-group-handle-error', 'save-group-settings', '${escapeHTML(group.id)}')" aria-describedby="edit-group-handle-error" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
@@ -17791,12 +17805,6 @@
                                 <button id="save-group-settings" type="submit" class="rounded-xl bg-primary-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-primary-700">${t('group_settings_save')}</button>
                             </div>
                         </form>
-                        ${/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(group.id) ? `
-                            <section class="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-4">
-                                <p class="text-xs text-slate-500">${t('group_channels_optional')}</p>
-                                <button type="button" onclick="openGroupChannelsModal('${escapeHTML(group.id)}')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-primary-200 hover:text-primary-700">${t('group_channels_edit')}</button>
-                            </section>
-                        ` : ''}
                         <section class="mt-6 border-t border-slate-200 pt-5" aria-labelledby="group-join-requests-title">
                             <h3 id="group-join-requests-title" class="text-sm font-bold text-slate-900">${t('group_request_pending_title')} (${pendingRequests.length})</h3>
                             <div class="mt-3 space-y-3">
@@ -17846,6 +17854,10 @@
             const banner = String(formData.get('banner') || DEFAULT_GROUP_BANNER);
             const visibility = formData.get('visibility') === 'Private' ? 'Private' : 'Open';
             const isHidden = visibility === 'Private' && formData.get('isHidden') === 'on';
+            const channels = getValidatedGroupChannelLinks(Object.fromEntries(
+                groupChannelPlatforms.map(channel => [channel.id, `edit-group-${channel.id}-url`])
+            ));
+            if (!channels) return;
             const submitButton = form.querySelector('button[type="submit"]');
             if (submitButton) submitButton.disabled = true;
             try {
@@ -17864,7 +17876,8 @@
                             privacy: visibility === 'Private' ? 'private' : 'public',
                             is_hidden: isHidden,
                             avatar_url: avatar,
-                            cover_url: banner
+                            cover_url: banner,
+                            channels
                         })
                         .eq('id', groupId)
                         .select('id')
@@ -17879,7 +17892,11 @@
                     visibility,
                     isHidden,
                     avatar,
-                    banner
+                    banner,
+                    channels,
+                    discordUrl: channels.discord || '',
+                    slackUrl: channels.slack || '',
+                    whatsappUrl: channels.whatsapp || ''
                 });
                 renderApp();
                 renderGroupSettingsModal(groupId);
@@ -18109,7 +18126,7 @@
             supabaseGroupsLoadPromise = (async () => {
                 const { data, error } = await window.supabaseClient
                     .from('groups')
-                    .select('id, creator_id, name, handle, description, category, country, privacy, is_hidden, avatar_url, cover_url, status, created_at');
+                    .select('id, creator_id, name, handle, description, category, country, privacy, is_hidden, avatar_url, cover_url, channels, status, created_at');
                 if (error) throw error;
                 if (loadUserId !== (state.currentUser?.id || null)) return;
 
@@ -18134,7 +18151,7 @@
                             posts: existingGroup.posts || [],
                             upcomingEvents: existingGroup.upcomingEvents || [],
                             eventPosts: existingGroup.eventPosts || [],
-                            channels: existingGroup.channels || {}
+                            channels: row.channels || existingGroup.channels || {}
                         });
                         existingGroup.status = row.status;
                         existingGroup.createdAt = row.created_at || existingGroup.createdAt || null;
@@ -18162,7 +18179,7 @@
                         createdAt: row.created_at || null,
                         avatar: row.avatar_url || DEFAULT_GROUP_AVATAR,
                         banner: row.cover_url || DEFAULT_GROUP_BANNER,
-                        channels: {},
+                        channels: row.channels || {},
                         createdBy: row.creator_id,
                         creator_id: row.creator_id,
                         managerIds: row.creator_id ? [row.creator_id] : [],
@@ -18173,20 +18190,10 @@
                         eventPosts: []
                     });
                 });
-                const accessibleGroupIds = data
-                    .filter(row => {
-                        const group = state.groups.find(item => item.id === row.id);
-                        return group && (!['Private', 'Privado'].includes(group.visibility) || isGroupMemberOrManager(group));
-                    })
-                    .map(row => row.id);
                 supabaseGroupsLoaded = true;
                 supabaseGroupsUserId = loadUserId;
                 supabaseGroupsLoading = false;
                 if (currentScreen === 'groups') renderApp();
-
-                if (accessibleGroupIds.length) {
-                    loadSupabaseGroupChannels(accessibleGroupIds);
-                }
             })().catch(error => {
                 console.error('Unable to load groups from Supabase.', error);
                 showToast(t('home_feed_action_error'), 'info');
@@ -18196,23 +18203,6 @@
                 if (currentScreen === 'groups') renderApp();
             });
             return supabaseGroupsLoadPromise;
-        }
-
-        async function loadSupabaseGroupChannels(groupIds) {
-            try {
-                const { data, error } = await window.supabaseClient
-                    .from('groups')
-                    .select('id, channels')
-                    .in('id', groupIds);
-                if (error) throw error;
-                (data || []).forEach(row => {
-                    const group = state.groups.find(item => item.id === row.id);
-                    if (group) group.channels = row.channels || {};
-                });
-                if (currentScreen === 'groups') renderApp();
-            } catch (error) {
-                console.error('Unable to load optional group channels from Supabase.', error);
-            }
         }
 
         function updateCreateGroupChannelsCopy() {
@@ -18270,6 +18260,50 @@
                 .filter(([channel]) => document.getElementById(`new-group-${channel}-url`)?.value.trim())
                 .map(([, label, icon]) => `<span class="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-1 text-[10px] font-semibold text-primary-700"><i class="fa-brands ${icon}" aria-hidden="true"></i>✓ ${label}</span>`)
                 .join('');
+        }
+
+        function getValidatedGroupChannelLinks(inputIds) {
+            const inputs = groupChannelPlatforms.map(channel => [
+                channel.id,
+                document.getElementById(inputIds[channel.id])
+            ]);
+            const missingInput = inputs.find(([, input]) => !input);
+            if (missingInput) {
+                console.error(`The ${missingInput[0]} group channel input is unavailable.`);
+                showToast(t('group_channels_save_error'), 'info');
+                return null;
+            }
+            for (const [channel, input] of inputs) {
+                const rawUrl = input.value.trim();
+                if (!rawUrl) continue;
+                let url;
+                try {
+                    url = new URL(rawUrl);
+                } catch {
+                    if (input.type !== 'hidden') {
+                        input.focus();
+                        input.reportValidity();
+                    }
+                    showToast(t('group_channels_invalid_url'), 'info');
+                    return null;
+                }
+                if (url.protocol !== 'https:') {
+                    if (input.type !== 'hidden') input.focus();
+                    showToast(t('group_channel_https_error'), 'info');
+                    return null;
+                }
+                if (!url.hostname) {
+                    if (input.type !== 'hidden') {
+                        input.focus();
+                        input.reportValidity();
+                    }
+                    showToast(t('group_channels_invalid_url'), 'info');
+                    return null;
+                }
+            }
+            return Object.fromEntries(inputs
+                .map(([channel, input]) => [channel, input.value.trim()])
+                .filter(([, url]) => url));
         }
 
         function openGroupChannelsModal(groupId = null) {
@@ -18332,25 +18366,11 @@
         }
 
         async function saveGroupChannels() {
-            const channels = ['discord', 'slack', 'whatsapp'];
-            const invalidInput = channels
-                .map(channel => document.getElementById(`group-channels-${channel}`))
-                .find(input => !input.checkValidity());
-            if (invalidInput) {
-                invalidInput.reportValidity();
-                return;
-            }
-            const insecureInput = channels
-                .map(channel => document.getElementById(`group-channels-${channel}`))
-                .find(input => input.value && new URL(input.value).protocol !== 'https:');
-            if (insecureInput) {
-                showToast(t('group_channel_https_error'), 'info');
-                insecureInput.focus();
-                return;
-            }
-            const channelLinks = Object.fromEntries(channels
-                .map(channel => [channel, document.getElementById(`group-channels-${channel}`).value.trim()])
-                .filter(([, url]) => url));
+            const channels = groupChannelPlatforms.map(channel => channel.id);
+            const channelLinks = getValidatedGroupChannelLinks(Object.fromEntries(
+                channels.map(channel => [channel, `group-channels-${channel}`])
+            ));
+            if (!channelLinks) return;
             if (activeGroupChannelsEditId) {
                 const groupId = activeGroupChannelsEditId;
                 const group = state.groups.find(item => item.id === groupId);
@@ -18630,9 +18650,13 @@
             const groupId = `group_${Date.now()}`;
             const visibility = formData.get('visibility') === 'Private' ? 'Private' : 'Open';
             const isHidden = visibility === 'Private' && formData.get('isHidden') === 'on';
-            const channels = Object.fromEntries(['discord', 'slack', 'whatsapp']
-                .map(channel => [channel, String(formData.get(`${channel}Url`) || '').trim()])
-                .filter(([, url]) => url));
+            const channels = getValidatedGroupChannelLinks(Object.fromEntries(
+                groupChannelPlatforms.map(channel => [channel.id, `new-group-${channel.id}-url`])
+            ));
+            if (!channels) {
+                if (submitButton?.isConnected) submitButton.disabled = false;
+                return;
+            }
             const group = {
                 id: groupId,
                 name,
