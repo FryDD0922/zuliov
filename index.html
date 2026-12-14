@@ -926,6 +926,13 @@
                 home_feed_group_required: "Debes seleccionar un grupo antes de publicar.",
                 home_feed_change_destination: "Cambiar",
                 home_feed_search_destinations: "Buscar tus grupos...",
+                home_feed_favorites: "Favoritos",
+                home_feed_favorite_group: "Añadir a favoritos",
+                home_feed_unfavorite_group: "Quitar de favoritos",
+                home_feed_favorites_empty: "Aún no tienes grupos favoritos.",
+                home_feed_joined_groups_empty: "Aún no te has unido a ningún grupo.",
+                home_feed_managed_groups_empty: "Aún no has creado ni administras ningún grupo.",
+                home_feed_favorites_save_error: "No se pudieron guardar tus grupos favoritos en este dispositivo.",
                 home_feed_destination_group: "GRUPO",
                 home_feed_destination_managed: "Administrado por ti",
                 home_feed_destination_following: "Siguiendo",
@@ -2124,6 +2131,13 @@
                 home_feed_group_required: "You must select a group before posting.",
                 home_feed_change_destination: "Change",
                 home_feed_search_destinations: "Search your groups...",
+                home_feed_favorites: "Favorites",
+                home_feed_favorite_group: "Add to favorites",
+                home_feed_unfavorite_group: "Remove from favorites",
+                home_feed_favorites_empty: "You haven't favorited any groups yet.",
+                home_feed_joined_groups_empty: "You haven't joined any groups yet.",
+                home_feed_managed_groups_empty: "You haven't created or managed any groups yet.",
+                home_feed_favorites_save_error: "Your favorite groups could not be saved on this device.",
                 home_feed_destination_group: "GROUP",
                 home_feed_destination_managed: "Managed by you",
                 home_feed_destination_following: "Following",
@@ -4074,6 +4088,9 @@
             homeFeedTab: 'for-you',
             homeFeedDestinationId: null,
             homeFeedDestinationError: false,
+            homeFeedDestinationModalOpen: false,
+            homeFeedDestinationModalTab: 'joined',
+            homeFeedDestinationSearch: '',
             homeFeedDraft: '',
             homeFeedMedia: [],
             homeFeedLightboxImages: [],
@@ -5381,7 +5398,7 @@
         function updateHomeFeedDestinationForActiveProfile() {
             state.homeFeedDestinationId = null;
             state.homeFeedDestinationError = false;
-            state.homeFeedDestinationMenuOpen = false;
+            closeHomeFeedDestinationModal(false);
             state.homeFeedDestinationSearch = '';
         }
 
@@ -8042,6 +8059,49 @@
             }
         }
 
+        function getFavoriteGroupIds() {
+            const userId = getAuthenticatedUserIdInState() || state.currentUser?.id;
+            if (!userId) return [];
+            try {
+                const favoriteIds = JSON.parse(localStorage.getItem(`zuliov-favorite-groups-${userId}`) || '[]');
+                if (!Array.isArray(favoriteIds)) {
+                    console.error('Stored favorite group IDs are not an array.');
+                    return [];
+                }
+                return [...new Set(favoriteIds.filter(groupId => typeof groupId === 'string'))];
+            } catch (error) {
+                console.error('Unable to read favorite group IDs.', error);
+                return [];
+            }
+        }
+
+        function renderGroupFavoriteButton(group, isFavorite) {
+            const label = `${t(isFavorite ? 'home_feed_unfavorite_group' : 'home_feed_favorite_group')}: ${groupText(group, 'name')}`;
+            return `<button type="button" onclick="event.stopPropagation();toggleFavoriteGroup('${escapeHTML(group.id)}')" aria-label="${escapeHTML(label)}" aria-pressed="${isFavorite}" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl leading-none transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${isFavorite ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'}"><span aria-hidden="true">${isFavorite ? '★' : '☆'}</span></button>`;
+        }
+
+        function toggleFavoriteGroup(groupId) {
+            const userId = getAuthenticatedUserIdInState() || state.currentUser?.id;
+            if (!userId || typeof groupId !== 'string') return;
+            const favorites = new Set(getFavoriteGroupIds());
+            if (favorites.has(groupId)) favorites.delete(groupId);
+            else favorites.add(groupId);
+            try {
+                localStorage.setItem(`zuliov-favorite-groups-${userId}`, JSON.stringify([...favorites]));
+            } catch (error) {
+                console.error('Unable to save favorite group IDs.', error);
+                showToast(t('home_feed_favorites_save_error'), 'info');
+                return;
+            }
+            const availableGroupIds = new Set(getHomeFeedDestinations().map(group => group.id));
+            const hasAvailableFavorites = [...favorites].some(groupId => availableGroupIds.has(groupId));
+            if (!hasAvailableFavorites && state.homeFeedDestinationModalTab === 'favorites') {
+                state.homeFeedDestinationModalTab = 'joined';
+            }
+            if (document.getElementById('home-feed-destination-modal')) renderHomeFeedDestinationModal();
+            if (document.getElementById('profile-groups-modal')) renderProfileGroupsModal();
+        }
+
         function openProfileGroupsModal(event) {
             profileAdministrationTrigger = event.currentTarget;
             closeProfileDropdown();
@@ -8103,6 +8163,7 @@
 
         function renderProfileGroupsModal() {
             const mutedIds = getMutedProfileGroupIds();
+            const favoriteIds = new Set(getFavoriteGroupIds());
             const groups = getProfileGroups();
             const user = state.currentUser;
             const managedGroupIds = user.managedGroupIds || [];
@@ -8129,6 +8190,7 @@
                                 </div>
                                 <p class="mt-1 line-clamp-2 text-xs text-slate-500">${escapeHTML(group.description || '')}</p>
                             </div>
+                            ${renderGroupFavoriteButton(group, favoriteIds.has(group.id))}
                         </div>
                         <div class="mt-4 flex flex-wrap gap-2">
                             <button type="button" onclick="openGroupFromProfileModal('${escapeHTML(group.id)}')" class="rounded-lg bg-primary-600 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700">${t('profile_group_open')}</button>
@@ -13870,25 +13932,89 @@
             return destinations.find(group => group.id === state.homeFeedDestinationId) || null;
         }
 
-        function toggleHomeFeedDestinationMenu() {
-            state.homeFeedDestinationMenuOpen = !state.homeFeedDestinationMenuOpen;
+        function isHomeFeedManagedDestination(group) {
+            const user = state.currentUser;
+            const userId = getAuthenticatedUserIdInState() || user?.id;
+            const membershipRole = String(group.membershipRole || '').toLowerCase();
+            return Boolean(user && userId && (
+                (user.managedGroupIds || []).includes(group.id)
+                || (group.managerIds || []).includes(userId)
+                || group.creator_id === userId
+                || ['leader', 'admin', 'administrator', 'owner', 'moderator'].includes(membershipRole)
+            ));
+        }
+
+        function getHomeFeedDestinationSections(destinations = getHomeFeedDestinations()) {
+            const favoriteIds = new Set(getFavoriteGroupIds());
+            const managedGroups = destinations.filter(isHomeFeedManagedDestination);
+            return {
+                favorites: destinations.filter(group => favoriteIds.has(group.id)),
+                joined: destinations.filter(group => !isHomeFeedManagedDestination(group)),
+                managed: managedGroups
+            };
+        }
+
+        function openHomeFeedDestinationModal() {
+            const destinations = getHomeFeedDestinations();
+            if (!destinations.length) return;
+            const sections = getHomeFeedDestinationSections(destinations);
+            state.homeFeedDestinationModalTab = sections.favorites.length ? 'favorites' : 'joined';
             state.homeFeedDestinationSearch = '';
-            renderApp();
-            if (state.homeFeedDestinationMenuOpen) {
-                document.getElementById('home-feed-destination-search')?.focus();
+            state.homeFeedDestinationModalOpen = true;
+            renderHomeFeedDestinationModal();
+            document.addEventListener('keydown', handleHomeFeedDestinationModalKeydown);
+            document.getElementById('home-feed-destination-trigger')?.setAttribute('aria-expanded', 'true');
+            document.getElementById('home-feed-destination-search')?.focus();
+        }
+
+        function closeHomeFeedDestinationModal(restoreFocus = true) {
+            state.homeFeedDestinationModalOpen = false;
+            const modal = document.getElementById('home-feed-destination-modal');
+            if (modal) modal.remove();
+            document.removeEventListener('keydown', handleHomeFeedDestinationModalKeydown);
+            const trigger = document.getElementById('home-feed-destination-trigger');
+            trigger?.setAttribute('aria-expanded', 'false');
+            if (restoreFocus && trigger?.isConnected) trigger.focus();
+        }
+
+        function switchHomeFeedDestinationModalTab(tab, restoreFocus = false) {
+            if (!['favorites', 'joined', 'managed'].includes(tab)) return;
+            state.homeFeedDestinationModalTab = tab;
+            renderHomeFeedDestinationModal();
+            if (restoreFocus) {
+                document.querySelector(`#home-feed-destination-modal [data-home-feed-destination-tab="${tab}"]`)?.focus();
             }
         }
 
-        function filterHomeFeedDestinations(query) {
+        function handleHomeFeedDestinationModalKeydown(event) {
+            if (event.key === 'Escape') {
+                closeHomeFeedDestinationModal();
+                return;
+            }
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
+                || !(event.target instanceof Element)
+                || !event.target.matches('[data-home-feed-destination-tab]')) return;
+            event.preventDefault();
+            const tabs = [...document.querySelectorAll('#home-feed-destination-modal [data-home-feed-destination-tab]')];
+            const index = tabs.indexOf(event.target);
+            const nextIndex = event.key === 'Home' ? 0
+                : event.key === 'End' ? tabs.length - 1
+                : (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+            switchHomeFeedDestinationModalTab(tabs[nextIndex].dataset.homeFeedDestinationTab, true);
+        }
+
+        function filterHomeFeedDestinationModal(query) {
             const normalizedQuery = String(query || '').trim().toLocaleLowerCase(currentLang);
             let visibleCount = 0;
-            document.querySelectorAll('[data-home-feed-destination-option]').forEach(option => {
+            document.querySelectorAll('#home-feed-destination-modal [data-home-feed-destination-option]').forEach(option => {
                 const matches = option.textContent.toLocaleLowerCase(currentLang).includes(normalizedQuery);
                 option.hidden = !matches;
                 if (matches) visibleCount += 1;
             });
-            const emptyMessage = document.getElementById('home-feed-destination-no-results');
-            if (emptyMessage) emptyMessage.hidden = visibleCount > 0;
+            const noResults = document.getElementById('home-feed-destination-no-results');
+            const emptyState = document.getElementById('home-feed-destination-empty-state');
+            if (noResults) noResults.hidden = visibleCount > 0 || !normalizedQuery;
+            if (emptyState) emptyState.hidden = visibleCount > 0 || Boolean(normalizedQuery);
         }
 
         function selectHomeFeedDestination(groupId) {
@@ -13896,9 +14022,79 @@
             if (!destination) return;
             state.homeFeedDestinationId = destination.id;
             state.homeFeedDestinationError = false;
-            state.homeFeedDestinationMenuOpen = false;
+            closeHomeFeedDestinationModal(false);
             state.homeFeedDestinationSearch = '';
             renderApp();
+            document.getElementById('home-feed-destination-trigger')?.focus();
+        }
+
+        function renderHomeFeedDestinationModal() {
+            if (!state.homeFeedDestinationModalOpen) return;
+            const destinations = getHomeFeedDestinations();
+            const sections = getHomeFeedDestinationSections(destinations);
+            const tabs = [
+                { id: 'favorites', label: t('home_feed_favorites'), groups: sections.favorites, empty: t('home_feed_favorites_empty') },
+                { id: 'joined', label: t('profile_groups_tab_joined'), groups: sections.joined, empty: t('home_feed_joined_groups_empty') },
+                { id: 'managed', label: t('profile_groups_tab_managed'), groups: sections.managed, empty: t('home_feed_managed_groups_empty') }
+            ];
+            if (!tabs.some(tab => tab.id === state.homeFeedDestinationModalTab)) {
+                state.homeFeedDestinationModalTab = sections.favorites.length ? 'favorites' : 'joined';
+            }
+            const activeTab = tabs.find(tab => tab.id === state.homeFeedDestinationModalTab);
+            const favoriteIds = new Set(getFavoriteGroupIds());
+            const selectedDestination = getSelectedHomeFeedDestination();
+            const destinationImage = group => group.id === 'group_cleanwater_official'
+                ? ngoData.logoUrl
+                : group.avatar || group.banner;
+
+            const groupRows = activeTab.groups.map(group => `
+                <article class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 transition-colors hover:border-primary-200">
+                    <button type="button" aria-pressed="${selectedDestination?.id === group.id}" onclick="selectHomeFeedDestination('${escapeHTML(group.id)}')" data-home-feed-destination-option class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                        <img src="${escapeHTML(destinationImage(group) || '')}" alt="" aria-hidden="true" class="h-11 w-11 shrink-0 rounded-full border border-slate-100 bg-slate-50 object-cover">
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-sm font-semibold text-slate-900">${escapeHTML(groupText(group, 'name'))}</span>
+                            <span class="mt-1 flex items-center gap-1.5">
+                                <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">${t('home_feed_destination_group')}</span>
+                                <span class="text-[10px] text-slate-500">${t(isHomeFeedManagedDestination(group) ? 'home_feed_destination_managed' : 'home_feed_destination_following')}</span>
+                            </span>
+                        </span>
+                        ${selectedDestination?.id === group.id ? `<i class="fa-solid fa-check shrink-0 text-sm text-primary-600" aria-hidden="true"></i>` : ''}
+                    </button>
+                    ${renderGroupFavoriteButton(group, favoriteIds.has(group.id))}
+                </article>
+            `).join('');
+            const modalContainer = document.getElementById('modal-container');
+            if (!modalContainer) {
+                console.error('The modal container is unavailable for the Community Feed group selector.');
+                return;
+            }
+            modalContainer.innerHTML = `
+                <div id="home-feed-destination-modal" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="home-feed-destination-title" onclick="if (event.target === event.currentTarget) closeHomeFeedDestinationModal()">
+                    <section class="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-floating" onclick="event.stopPropagation()">
+                        <header class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:px-7">
+                            <div class="min-w-0 flex-1">
+                                <h2 id="home-feed-destination-title" class="text-xl font-bold text-slate-900">${t('home_feed_posting_to')} ${escapeHTML(groupText(selectedDestination || {}, 'name') || '')}</h2>
+                                <label for="home-feed-destination-search" class="sr-only">${t('home_feed_search_destinations')}</label>
+                                <div class="mt-4 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3">
+                                    <i class="fa-solid fa-magnifying-glass text-xs text-slate-400" aria-hidden="true"></i>
+                                    <input id="home-feed-destination-search" type="search" value="${escapeHTML(state.homeFeedDestinationSearch || '')}" oninput="state.homeFeedDestinationSearch = this.value; filterHomeFeedDestinationModal(this.value)" placeholder="${escapeHTML(t('home_feed_search_destinations'))}" class="w-full border-0 bg-transparent py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400">
+                                </div>
+                                <div role="tablist" aria-label="${t('profile_groups_modal_title')}" class="mt-4 flex flex-wrap gap-5">
+                                    ${tabs.map(tab => `<button type="button" id="home-feed-destination-${tab.id}-tab" role="tab" aria-controls="home-feed-destination-panel" aria-selected="${activeTab.id === tab.id}" tabindex="${activeTab.id === tab.id ? '0' : '-1'}" data-home-feed-destination-tab="${tab.id}" onclick="switchHomeFeedDestinationModalTab('${tab.id}', true)" class="border-b-2 px-1 pb-2 text-sm font-semibold ${activeTab.id === tab.id ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500'}">${tab.label}</button>`).join('')}
+                                </div>
+                            </div>
+                            <button type="button" id="home-feed-destination-close-button" onclick="closeHomeFeedDestinationModal()" aria-label="${t('close')}" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                        </header>
+                        <div id="home-feed-destination-panel" role="tabpanel" aria-labelledby="home-feed-destination-${activeTab.id}-tab" class="max-h-[55vh] space-y-3 overflow-y-auto p-5 sm:p-7">
+                            <p id="home-feed-destination-empty-state" class="rounded-xl bg-slate-50 px-4 py-5 text-center text-sm text-slate-500" ${activeTab.groups.length ? 'hidden' : ''}>${activeTab.empty}</p>
+                            <p id="home-feed-destination-no-results" hidden class="rounded-xl bg-slate-50 px-4 py-5 text-center text-sm text-slate-500">${t('home_feed_no_destination_results')}</p>
+                            ${groupRows}
+                        </div>
+                    </section>
+                </div>`;
+            if (state.homeFeedDestinationSearch) {
+                filterHomeFeedDestinationModal(state.homeFeedDestinationSearch);
+            }
         }
 
         function renderHomeFeedDestinationPicker() {
@@ -13906,7 +14102,6 @@
             const destinations = getHomeFeedDestinations();
             const isLoading = isAuthenticated && !isDemoAccount()
                 && state.supabaseFeedLoading && !state.supabaseFeedLoaded;
-            const isOpen = Boolean(state.homeFeedDestinationMenuOpen && destinations.length);
             const destinationImage = group => group.id === 'group_cleanwater_official'
                 ? ngoData.logoUrl
                 : group.avatar || group.banner;
@@ -13915,7 +14110,7 @@
             return `
                 <div class="relative mb-4">
                     ${destinations.length ? `
-                        <button type="button" onclick="toggleHomeFeedDestinationMenu()" aria-expanded="${isOpen}" aria-haspopup="listbox" class="flex w-full items-center gap-3 rounded-xl border border-primary-200 bg-primary-50/70 px-3 py-2.5 text-left transition hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                        <button type="button" id="home-feed-destination-trigger" onclick="openHomeFeedDestinationModal()" aria-expanded="${state.homeFeedDestinationModalOpen}" aria-haspopup="dialog" aria-controls="home-feed-destination-modal" class="flex w-full items-center gap-3 rounded-xl border border-primary-200 bg-primary-50/70 px-3 py-2.5 text-left transition hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
                             <span class="shrink-0 text-xs font-bold text-slate-600">${t('home_feed_posting_to')}</span>
                             <img src="${escapeHTML(destinationImage(destination) || '')}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 rounded-full border border-white bg-white object-cover shadow-sm">
                             <span class="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">${escapeHTML(destinationName(destination))}</span>
@@ -13932,38 +14127,6 @@
                             ` : ''}
                         </div>
                     `}
-                    ${isOpen ? `
-                        <div class="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                            <label for="home-feed-destination-search" class="sr-only">${t('home_feed_search_destinations')}</label>
-                            <div class="border-b border-slate-100 p-3">
-                                <div class="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3">
-                                    <i class="fa-solid fa-magnifying-glass text-xs text-slate-400" aria-hidden="true"></i>
-                                    <input id="home-feed-destination-search" type="search" value="${escapeHTML(state.homeFeedDestinationSearch || '')}" oninput="state.homeFeedDestinationSearch = this.value; filterHomeFeedDestinations(this.value)" placeholder="${escapeHTML(t('home_feed_search_destinations'))}" class="w-full border-0 bg-transparent py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400">
-                                </div>
-                            </div>
-                            <div role="listbox" aria-label="${t('home_feed_search_destinations')}" class="max-h-64 overflow-y-auto p-2">
-                                ${destinations.map(group => {
-                                    const managed = (state.currentUser.managedGroupIds || []).includes(group.id)
-                                        || (group.managerIds || []).includes(state.currentUser.id)
-                                        || group.creator_id === state.currentUser.id;
-                                    return `
-                                        <button type="button" role="option" aria-selected="${destination?.id === group.id}" onclick="selectHomeFeedDestination('${escapeHTML(group.id)}')" data-home-feed-destination-option class="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                                            <img src="${escapeHTML(destinationImage(group) || '')}" alt="" aria-hidden="true" class="h-10 w-10 shrink-0 rounded-full border border-slate-100 bg-slate-50 object-cover">
-                                            <span class="min-w-0 flex-1">
-                                                <span class="block truncate text-sm font-semibold text-slate-900">${escapeHTML(destinationName(group))}</span>
-                                                <span class="mt-1 flex items-center gap-1.5">
-                                                        <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">${t('home_feed_destination_group')}</span>
-                                                    <span class="text-[10px] text-slate-500">${t(managed ? 'home_feed_destination_managed' : 'home_feed_destination_following')}</span>
-                                                </span>
-                                            </span>
-                                            ${destination?.id === group.id ? '<i class="fa-solid fa-check text-sm text-primary-600" aria-hidden="true"></i>' : ''}
-                                        </button>
-                                    `;
-                                }).join('')}
-                                <p id="home-feed-destination-no-results" hidden class="px-3 py-4 text-center text-xs text-slate-500">${t('home_feed_no_destination_results')}</p>
-                            </div>
-                        </div>
-                    ` : ''}
                 </div>
             `;
         }
@@ -14825,7 +14988,6 @@
                     state.homeFeedDraft = '';
                     clearHomeFeedMedia();
                     state.homeFeedDestinationError = false;
-                    state.homeFeedDestinationMenuOpen = false;
                     state.homeFeedDestinationSearch = '';
                     await loadSupabaseHomeFeed(true);
                     renderApp();
@@ -14886,7 +15048,6 @@
             state.homeFeedDraft = '';
             clearHomeFeedMedia(true);
             state.homeFeedDestinationError = false;
-            state.homeFeedDestinationMenuOpen = false;
             state.homeFeedDestinationSearch = '';
             renderApp();
             showToast(successMessage, 'success');
