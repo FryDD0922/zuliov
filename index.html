@@ -326,10 +326,15 @@
             throw new Error('Supabase JavaScript client failed to load.');
         }
 
-        window.supabaseClient = window.supabase.createClient(
-            'https://xhcevgzyzyzeaocugnfk.supabase.co',
-            'sb_publishable_OxQFg4jj6K7wdyg-tuMuLg_4uC1VRyM'
-        );
+        const isProductionHost = ['zuliov.com', 'www.zuliov.com'].includes(window.location.hostname);
+        const supabaseUrl = isProductionHost
+            ? 'https://kwlafugqgswnfecaaekt.supabase.co'
+            : 'https://xhcevgzyzyzeaocugnfk.supabase.co';
+        const supabasePublicKey = isProductionHost
+            ? 'sb_publishable_OxQFg4jj6K7wdyg-tuMuLg_4uC1VRyM'
+            : 'sb_publishable_hSPuVgJCOzIpPTHS9uoFEw_yoDIHFx6';
+
+        window.supabaseClient = window.supabase.createClient(supabaseUrl, supabasePublicKey);
 
         async function uploadUserFile(file, fileName = file?.name) {
             if (!file || typeof fileName !== 'string') {
