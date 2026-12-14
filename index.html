@@ -924,11 +924,20 @@
                 home_feed_posting_to: "Publicando en:",
                 home_feed_select_group: "Selecciona un grupo",
                 home_feed_group_required: "Debes seleccionar un grupo antes de publicar.",
+                home_feed_select_destination: "Seleccionar grupo",
+                home_feed_deselect_destination: "Quitar grupo",
                 home_feed_change_destination: "Cambiar",
                 home_feed_search_destinations: "Buscar tus grupos...",
+                home_feed_select_all_groups: "Seleccionar todos los grupos",
+                home_feed_clear_selection: "Deseleccionar",
+                home_feed_selected_count: "{count} grupos seleccionados",
+                home_feed_confirm_selection: "Confirmar selección",
+                home_feed_all_my_groups: "Todos mis grupos ({count})",
                 home_feed_favorites: "Favoritos",
                 home_feed_favorite_group: "Añadir a favoritos",
                 home_feed_unfavorite_group: "Quitar de favoritos",
+                home_feed_favorite_added: "Agregado a favoritos",
+                home_feed_favorite_removed: "Quitado de favoritos",
                 home_feed_favorites_empty: "Aún no tienes grupos favoritos.",
                 home_feed_joined_groups_empty: "Aún no te has unido a ningún grupo.",
                 home_feed_managed_groups_empty: "Aún no has creado ni administras ningún grupo.",
@@ -946,6 +955,7 @@
                 home_feed_destination_error: "No se pudo encontrar la comunidad global.",
                 home_feed_group_unavailable: "Grupo no disponible",
                 home_feed_post_success: "Tu publicación se añadió a {group}.",
+                home_feed_multi_post_success: "Publicación compartida en {count} grupos.",
                 home_feed_media_preview: "Vista previa de la imagen",
                 home_feed_media_type_error: "Selecciona un archivo de imagen o video.",
                 home_feed_media_limit_error: "Máximo 4 imágenes permitidas por publicación.",
@@ -1590,6 +1600,8 @@
                 group_members: "miembros",
                 group_join: "Unirse al Grupo",
                 group_joined: "Unido",
+                group_favorite: "Favorito",
+                group_favorited: "En favoritos",
                 group_request_alliance: "Solicitar Alianza",
                 group_alliance_request_title: "Solicitar alianza con {group}",
                 group_alliance_request_message: "Mensaje / Razón de la alianza (Opcional)",
@@ -2129,11 +2141,20 @@
                 home_feed_posting_to: "Posting to:",
                 home_feed_select_group: "Select a group",
                 home_feed_group_required: "You must select a group before posting.",
+                home_feed_select_destination: "Select group",
+                home_feed_deselect_destination: "Deselect group",
                 home_feed_change_destination: "Change",
                 home_feed_search_destinations: "Search your groups...",
+                home_feed_select_all_groups: "Select All Groups",
+                home_feed_clear_selection: "Clear",
+                home_feed_selected_count: "{count} groups selected",
+                home_feed_confirm_selection: "Confirm selection",
+                home_feed_all_my_groups: "All my groups ({count})",
                 home_feed_favorites: "Favorites",
                 home_feed_favorite_group: "Add to favorites",
                 home_feed_unfavorite_group: "Remove from favorites",
+                home_feed_favorite_added: "Added to Favorites",
+                home_feed_favorite_removed: "Removed from Favorites",
                 home_feed_favorites_empty: "You haven't favorited any groups yet.",
                 home_feed_joined_groups_empty: "You haven't joined any groups yet.",
                 home_feed_managed_groups_empty: "You haven't created or managed any groups yet.",
@@ -2151,6 +2172,7 @@
                 home_feed_destination_error: "The global community could not be found.",
                 home_feed_group_unavailable: "Group unavailable",
                 home_feed_post_success: "Your post has been added to {group}.",
+                home_feed_multi_post_success: "Post shared with {count} groups.",
                 home_feed_media_preview: "Image preview",
                 home_feed_media_type_error: "Select an image or video file.",
                 home_feed_media_limit_error: "Maximum of 4 images allowed per post.",
@@ -2795,6 +2817,8 @@
                 group_members: "members",
                 group_join: "Join Group",
                 group_joined: "Joined",
+                group_favorite: "Favorite",
+                group_favorited: "Favorited",
                 group_request_alliance: "Request Alliance",
                 group_alliance_request_title: "Request Alliance with {group}",
                 group_alliance_request_message: "Message / Reason for Alliance (Optional)",
@@ -4087,9 +4111,11 @@
         const state = {
             homeFeedTab: 'for-you',
             homeFeedDestinationId: null,
+            homeFeedDestinationIds: null,
             homeFeedDestinationError: false,
             homeFeedDestinationModalOpen: false,
             homeFeedDestinationModalTab: 'joined',
+            homeFeedDestinationModalSelectedIds: [],
             homeFeedDestinationSearch: '',
             homeFeedDraft: '',
             homeFeedMedia: [],
@@ -5397,6 +5423,8 @@
 
         function updateHomeFeedDestinationForActiveProfile() {
             state.homeFeedDestinationId = null;
+            state.homeFeedDestinationIds = null;
+            state.homeFeedDestinationModalSelectedIds = [];
             state.homeFeedDestinationError = false;
             closeHomeFeedDestinationModal(false);
             state.homeFeedDestinationSearch = '';
@@ -8075,17 +8103,29 @@
             }
         }
 
-        function renderGroupFavoriteButton(group, isFavorite) {
+        function renderGroupFavoriteButton(group, isFavorite, showLabel = false) {
             const label = `${t(isFavorite ? 'home_feed_unfavorite_group' : 'home_feed_favorite_group')}: ${groupText(group, 'name')}`;
-            return `<button type="button" onclick="event.stopPropagation();toggleFavoriteGroup('${escapeHTML(group.id)}')" aria-label="${escapeHTML(label)}" aria-pressed="${isFavorite}" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl leading-none transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${isFavorite ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'}"><span aria-hidden="true">${isFavorite ? '★' : '☆'}</span></button>`;
+            const buttonClass = showLabel
+                ? `w-44 max-w-full rounded-xl border border-white/50 bg-slate-950/45 px-4 py-2.5 text-center text-xs font-bold leading-normal text-white backdrop-blur-sm transition-colors hover:bg-slate-950/65`
+                : `h-9 w-9 rounded-full text-xl leading-none ${isFavorite ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'}`;
+            const interactionClass = showLabel
+                ? 'focus-visible:ring-2 focus-visible:ring-white'
+                : 'hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-amber-400';
+            const starClass = isFavorite ? 'text-amber-500' : showLabel ? 'text-white' : '';
+            return `<button type="button" onclick="event.stopPropagation();toggleFavoriteGroup('${escapeHTML(group.id)}', this)" onkeydown="event.stopPropagation()" data-group-name="${escapeHTML(groupText(group, 'name'))}" aria-label="${escapeHTML(label)}" aria-pressed="${isFavorite}" class="inline-flex shrink-0 items-center justify-center gap-1.5 transition-colors focus-visible:outline-none ${interactionClass} ${buttonClass}"><span aria-hidden="true" class="${starClass}">${isFavorite ? '★' : '☆'}</span>${showLabel ? `<span>${t(isFavorite ? 'group_favorited' : 'group_favorite')}</span>` : ''}</button>`;
         }
 
-        function toggleFavoriteGroup(groupId) {
+        function toggleFavoriteGroup(groupId, button = null) {
             const userId = getAuthenticatedUserIdInState() || state.currentUser?.id;
-            if (!userId || typeof groupId !== 'string') return;
+            if (!userId) {
+                openRegisterModal();
+                return;
+            }
+            if (typeof groupId !== 'string') return;
             const favorites = new Set(getFavoriteGroupIds());
             if (favorites.has(groupId)) favorites.delete(groupId);
             else favorites.add(groupId);
+            const isFavorite = favorites.has(groupId);
             try {
                 localStorage.setItem(`zuliov-favorite-groups-${userId}`, JSON.stringify([...favorites]));
             } catch (error) {
@@ -8093,6 +8133,20 @@
                 showToast(t('home_feed_favorites_save_error'), 'info');
                 return;
             }
+            if (button instanceof HTMLButtonElement) {
+                const star = button.querySelector('[aria-hidden="true"]');
+                const isCoverButton = Boolean(star?.nextElementSibling);
+                button.setAttribute('aria-pressed', String(isFavorite));
+                button.setAttribute('aria-label', `${t(isFavorite ? 'home_feed_unfavorite_group' : 'home_feed_favorite_group')}: ${button.dataset.groupName || ''}`);
+                if (star) {
+                    star.textContent = isFavorite ? '★' : '☆';
+                    star.className = isFavorite ? 'text-amber-500' : isCoverButton ? 'text-white' : '';
+                }
+                if (isCoverButton) {
+                    star.nextElementSibling.textContent = t(isFavorite ? 'group_favorited' : 'group_favorite');
+                }
+            }
+            showToast(t(isFavorite ? 'home_feed_favorite_added' : 'home_feed_favorite_removed'), 'success');
             const availableGroupIds = new Set(getHomeFeedDestinations().map(group => group.id));
             const hasAvailableFavorites = [...favorites].some(groupId => availableGroupIds.has(groupId));
             if (!hasAvailableFavorites && state.homeFeedDestinationModalTab === 'favorites') {
@@ -13928,8 +13982,23 @@
         }
 
         function getSelectedHomeFeedDestination() {
+            return getSelectedHomeFeedDestinations()[0] || null;
+        }
+
+        function getSelectedHomeFeedDestinations() {
             const destinations = getHomeFeedDestinations();
-            return destinations.find(group => group.id === state.homeFeedDestinationId) || null;
+            if (!Array.isArray(state.homeFeedDestinationIds)) {
+                const destination = destinations.find(group => group.id === state.homeFeedDestinationId);
+                return destination ? [destination] : [];
+            }
+            const availableIds = new Set(destinations.map(group => group.id));
+            const selectedIds = [...new Set(state.homeFeedDestinationIds)]
+                .filter(groupId => availableIds.has(groupId));
+            if (!selectedIds.length && destinations.length) selectedIds.push(destinations[0].id);
+            state.homeFeedDestinationIds = selectedIds;
+            state.homeFeedDestinationId = selectedIds[0] || null;
+            const destinationsById = new Map(destinations.map(group => [group.id, group]));
+            return selectedIds.map(groupId => destinationsById.get(groupId)).filter(Boolean);
         }
 
         function isHomeFeedManagedDestination(group) {
@@ -13959,6 +14028,7 @@
             if (!destinations.length) return;
             const sections = getHomeFeedDestinationSections(destinations);
             state.homeFeedDestinationModalTab = sections.favorites.length ? 'favorites' : 'joined';
+            state.homeFeedDestinationModalSelectedIds = getSelectedHomeFeedDestinations().map(group => group.id);
             state.homeFeedDestinationSearch = '';
             state.homeFeedDestinationModalOpen = true;
             renderHomeFeedDestinationModal();
@@ -14017,12 +14087,35 @@
             if (emptyState) emptyState.hidden = visibleCount > 0 || Boolean(normalizedQuery);
         }
 
-        function selectHomeFeedDestination(groupId) {
-            const destination = getHomeFeedDestinations().find(group => group.id === groupId);
-            if (!destination) return;
-            state.homeFeedDestinationId = destination.id;
+        function toggleHomeFeedDestinationSelection(groupId) {
+            if (!getHomeFeedDestinations().some(group => group.id === groupId)) return;
+            const selectedIds = new Set(state.homeFeedDestinationModalSelectedIds);
+            if (selectedIds.has(groupId)) selectedIds.delete(groupId);
+            else selectedIds.add(groupId);
+            state.homeFeedDestinationModalSelectedIds = [...selectedIds];
+            renderHomeFeedDestinationModal();
+        }
+
+        function selectAllHomeFeedDestinations() {
+            state.homeFeedDestinationModalSelectedIds = getHomeFeedDestinations().map(group => group.id);
+            renderHomeFeedDestinationModal();
+        }
+
+        function clearHomeFeedDestinationSelection() {
+            state.homeFeedDestinationModalSelectedIds = [];
+            renderHomeFeedDestinationModal();
+        }
+
+        function confirmHomeFeedDestinationSelection() {
+            const availableIds = new Set(getHomeFeedDestinations().map(group => group.id));
+            const selectedIds = [...new Set(state.homeFeedDestinationModalSelectedIds)]
+                .filter(groupId => availableIds.has(groupId));
+            if (!selectedIds.length) return;
+            state.homeFeedDestinationIds = selectedIds;
+            state.homeFeedDestinationId = selectedIds[0];
             state.homeFeedDestinationError = false;
             closeHomeFeedDestinationModal(false);
+            state.homeFeedDestinationModalSelectedIds = [];
             state.homeFeedDestinationSearch = '';
             renderApp();
             document.getElementById('home-feed-destination-trigger')?.focus();
@@ -14042,14 +14135,15 @@
             }
             const activeTab = tabs.find(tab => tab.id === state.homeFeedDestinationModalTab);
             const favoriteIds = new Set(getFavoriteGroupIds());
-            const selectedDestination = getSelectedHomeFeedDestination();
+            const selectedIds = new Set(state.homeFeedDestinationModalSelectedIds);
             const destinationImage = group => group.id === 'group_cleanwater_official'
                 ? ngoData.logoUrl
                 : group.avatar || group.banner;
 
             const groupRows = activeTab.groups.map(group => `
                 <article class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 transition-colors hover:border-primary-200">
-                    <button type="button" aria-pressed="${selectedDestination?.id === group.id}" onclick="selectHomeFeedDestination('${escapeHTML(group.id)}')" data-home-feed-destination-option class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                    <button type="button" role="checkbox" aria-checked="${selectedIds.has(group.id)}" aria-label="${t(selectedIds.has(group.id) ? 'home_feed_deselect_destination' : 'home_feed_select_destination')}: ${escapeHTML(groupText(group, 'name'))}" onclick="toggleHomeFeedDestinationSelection('${escapeHTML(group.id)}')" data-home-feed-destination-option class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                        <span aria-hidden="true" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border ${selectedIds.has(group.id) ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-300 bg-white text-transparent'}">${selectedIds.has(group.id) ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}</span>
                         <img src="${escapeHTML(destinationImage(group) || '')}" alt="" aria-hidden="true" class="h-11 w-11 shrink-0 rounded-full border border-slate-100 bg-slate-50 object-cover">
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-sm font-semibold text-slate-900">${escapeHTML(groupText(group, 'name'))}</span>
@@ -14058,7 +14152,6 @@
                                 <span class="text-[10px] text-slate-500">${t(isHomeFeedManagedDestination(group) ? 'home_feed_destination_managed' : 'home_feed_destination_following')}</span>
                             </span>
                         </span>
-                        ${selectedDestination?.id === group.id ? `<i class="fa-solid fa-check shrink-0 text-sm text-primary-600" aria-hidden="true"></i>` : ''}
                     </button>
                     ${renderGroupFavoriteButton(group, favoriteIds.has(group.id))}
                 </article>
@@ -14073,11 +14166,18 @@
                     <section class="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-floating" onclick="event.stopPropagation()">
                         <header class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:px-7">
                             <div class="min-w-0 flex-1">
-                                <h2 id="home-feed-destination-title" class="text-xl font-bold text-slate-900">${t('home_feed_posting_to')} ${escapeHTML(groupText(selectedDestination || {}, 'name') || '')}</h2>
+                                <h2 id="home-feed-destination-title" class="text-xl font-bold text-slate-900">${t('home_feed_select_group')}</h2>
                                 <label for="home-feed-destination-search" class="sr-only">${t('home_feed_search_destinations')}</label>
                                 <div class="mt-4 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3">
                                     <i class="fa-solid fa-magnifying-glass text-xs text-slate-400" aria-hidden="true"></i>
                                     <input id="home-feed-destination-search" type="search" value="${escapeHTML(state.homeFeedDestinationSearch || '')}" oninput="state.homeFeedDestinationSearch = this.value; filterHomeFeedDestinationModal(this.value)" placeholder="${escapeHTML(t('home_feed_search_destinations'))}" class="w-full border-0 bg-transparent py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400">
+                                </div>
+                                <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button" onclick="selectAllHomeFeedDestinations()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50">${t('home_feed_select_all_groups')}</button>
+                                        <button type="button" onclick="clearHomeFeedDestinationSelection()" ${state.homeFeedDestinationModalSelectedIds.length ? '' : 'disabled'} class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">${t('home_feed_clear_selection')}</button>
+                                    </div>
+                                    <span aria-live="polite" class="text-xs font-semibold text-slate-500">${t('home_feed_selected_count').replace('{count}', String(state.homeFeedDestinationModalSelectedIds.length))}</span>
                                 </div>
                                 <div role="tablist" aria-label="${t('profile_groups_modal_title')}" class="mt-4 flex flex-wrap gap-5">
                                     ${tabs.map(tab => `<button type="button" id="home-feed-destination-${tab.id}-tab" role="tab" aria-controls="home-feed-destination-panel" aria-selected="${activeTab.id === tab.id}" tabindex="${activeTab.id === tab.id ? '0' : '-1'}" data-home-feed-destination-tab="${tab.id}" onclick="switchHomeFeedDestinationModalTab('${tab.id}', true)" class="border-b-2 px-1 pb-2 text-sm font-semibold ${activeTab.id === tab.id ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500'}">${tab.label}</button>`).join('')}
@@ -14090,6 +14190,9 @@
                             <p id="home-feed-destination-no-results" hidden class="rounded-xl bg-slate-50 px-4 py-5 text-center text-sm text-slate-500">${t('home_feed_no_destination_results')}</p>
                             ${groupRows}
                         </div>
+                        <footer class="flex justify-end border-t border-slate-200 px-5 py-4 sm:px-7">
+                            <button type="button" onclick="confirmHomeFeedDestinationSelection()" ${state.homeFeedDestinationModalSelectedIds.length ? '' : 'disabled'} class="rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">${t('home_feed_confirm_selection')}</button>
+                        </footer>
                     </section>
                 </div>`;
             if (state.homeFeedDestinationSearch) {
@@ -14098,7 +14201,8 @@
         }
 
         function renderHomeFeedDestinationPicker() {
-            const destination = getSelectedHomeFeedDestination();
+            const selectedDestinations = getSelectedHomeFeedDestinations();
+            const destination = selectedDestinations[0] || null;
             const destinations = getHomeFeedDestinations();
             const isLoading = isAuthenticated && !isDemoAccount()
                 && state.supabaseFeedLoading && !state.supabaseFeedLoaded;
@@ -14106,14 +14210,21 @@
                 ? ngoData.logoUrl
                 : group.avatar || group.banner;
             const destinationName = group => groupText(group, 'name');
+            const destinationLabel = selectedDestinations.length > 1
+                ? selectedDestinations.length === destinations.length
+                    ? t('home_feed_all_my_groups').replace('{count}', String(selectedDestinations.length))
+                    : selectedDestinations.map(destinationName).join(', ')
+                : destination
+                    ? destinationName(destination)
+                    : t('home_feed_select_group');
 
             return `
                 <div class="relative mb-4">
                     ${destinations.length ? `
                         <button type="button" id="home-feed-destination-trigger" onclick="openHomeFeedDestinationModal()" aria-expanded="${state.homeFeedDestinationModalOpen}" aria-haspopup="dialog" aria-controls="home-feed-destination-modal" class="flex w-full items-center gap-3 rounded-xl border border-primary-200 bg-primary-50/70 px-3 py-2.5 text-left transition hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
                             <span class="shrink-0 text-xs font-bold text-slate-600">${t('home_feed_posting_to')}</span>
-                            <img src="${escapeHTML(destinationImage(destination) || '')}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 rounded-full border border-white bg-white object-cover shadow-sm">
-                            <span class="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">${escapeHTML(destinationName(destination))}</span>
+                            ${destination ? `<img src="${escapeHTML(destinationImage(destination) || '')}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 rounded-full border border-white bg-white object-cover shadow-sm">` : '<span aria-hidden="true" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white bg-white text-slate-400"><i class="fa-solid fa-people-group"></i></span>'}
+                            <span class="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">${escapeHTML(destinationLabel)}</span>
                             <span class="shrink-0 text-xs font-bold text-primary-700">${t('home_feed_change_destination')} <i class="fa-solid fa-chevron-down ml-1 text-[9px]" aria-hidden="true"></i></span>
                         </button>
                     ` : `
@@ -14855,8 +14966,8 @@
         async function publishHomeFeedPost(event) {
             event.preventDefault();
             const form = event.currentTarget;
-            const destination = getHomeFeedDestinations().find(item => item.id === state.homeFeedDestinationId);
-            if (!destination) {
+            const destinations = getSelectedHomeFeedDestinations();
+            if (!destinations.length) {
                 state.homeFeedDestinationError = true;
                 renderApp();
                 showToast(t('home_feed_group_required'), 'info');
@@ -14946,44 +15057,50 @@
                     const mediaUrl = mediaUrls.length > 1
                         ? `gallery:${JSON.stringify(mediaUrls)}`
                         : mediaUrls[0] || null;
-                    const { data: createdPost, error: insertError } = await window.supabaseClient
+                    const { data: createdPosts, error: insertError } = await window.supabaseClient
                         .from('posts')
-                        .insert({
+                        .insert(destinations.map(destination => ({
                             author_id: user.id,
                             group_id: destination.id,
                             content: text,
                             media_url: mediaUrl,
                             media_type: mediaType
-                        })
-                        .select('id, author_id, group_id, content, media_url, media_type, created_at')
-                        .single();
+                        })))
+                        .select('id, author_id, group_id, content, media_url, media_type, created_at');
                     if (insertError) throw insertError;
-                    upsertSupabaseProfilePost(createdPost);
-
-                    const destinationName = groupText(destination, 'name');
-                    state.supabaseFeedPosts.unshift({
-                        id: createdPost.id,
-                        authorId: user.id,
-                        author: state.currentUser.name,
-                        authorPhoto: state.currentUser.avatar || '',
-                        role: state.currentUser.role,
-                        text: createdPost.content,
-                        image: mediaType === 'image' ? mediaUrls[0] : null,
-                        mediaUrls: mediaType === 'image' ? mediaUrls : [],
-                        mediaUrl,
-                        mediaType,
-                        groupId: createdPost.group_id,
-                        group: destination,
-                        groupName: destinationName,
-                        comments: [],
-                        likes: 0,
-                        likedByCurrentUser: false,
-                        reportedByCurrentUser: false,
-                        createdAt: Date.parse(createdPost.created_at) || Date.now(),
-                        date: new Date(createdPost.created_at).toLocaleString(currentLang === 'es' ? 'es-ES' : 'en-US'),
-                        isSupabasePost: true,
-                        followedByCurrentUser: false
+                    if (!Array.isArray(createdPosts) || createdPosts.length !== destinations.length) {
+                        throw new Error('Supabase did not return every created Community Feed post.');
+                    }
+                    const destinationsById = new Map(destinations.map(destination => [destination.id, destination]));
+                    const feedPosts = createdPosts.map(createdPost => {
+                        const destination = destinationsById.get(createdPost.group_id);
+                        if (!destination) throw new Error('Supabase returned a post for an unselected group.');
+                        upsertSupabaseProfilePost(createdPost);
+                        return {
+                            id: createdPost.id,
+                            authorId: user.id,
+                            author: state.currentUser.name,
+                            authorPhoto: state.currentUser.avatar || '',
+                            role: state.currentUser.role,
+                            text: createdPost.content,
+                            image: mediaType === 'image' ? mediaUrls[0] : null,
+                            mediaUrls: mediaType === 'image' ? mediaUrls : [],
+                            mediaUrl,
+                            mediaType,
+                            groupId: createdPost.group_id,
+                            group: destination,
+                            groupName: groupText(destination, 'name'),
+                            comments: [],
+                            likes: 0,
+                            likedByCurrentUser: false,
+                            reportedByCurrentUser: false,
+                            createdAt: Date.parse(createdPost.created_at) || Date.now(),
+                            date: new Date(createdPost.created_at).toLocaleString(currentLang === 'es' ? 'es-ES' : 'en-US'),
+                            isSupabasePost: true,
+                            followedByCurrentUser: false
+                        };
                     });
+                    state.supabaseFeedPosts.unshift(...feedPosts);
                     state.homeFeedTab = 'for-you';
                     state.homeFeedDraft = '';
                     clearHomeFeedMedia();
@@ -14991,7 +15108,9 @@
                     state.homeFeedDestinationSearch = '';
                     await loadSupabaseHomeFeed(true);
                     renderApp();
-                    showToast(t('home_feed_post_success').replace('{group}', destinationName), 'success');
+                    showToast(destinations.length > 1
+                        ? t('home_feed_multi_post_success').replace('{count}', String(destinations.length))
+                        : t('home_feed_post_success').replace('{group}', groupText(destinations[0], 'name')), 'success');
                 } catch (error) {
                     console.error('Unable to publish a Community Feed post.', error);
                     const errorDetail = typeof error?.message === 'string' && error.message.trim()
@@ -15006,43 +15125,48 @@
                 return;
             }
             const createdAt = Date.now();
-            const successMessage = t('home_feed_post_success').replace('{group}', groupText(destination, 'name'));
+            const successMessage = destinations.length > 1
+                ? t('home_feed_multi_post_success').replace('{count}', String(destinations.length))
+                : t('home_feed_post_success').replace('{group}', groupText(destinations[0], 'name'));
             const roleKey = state.currentUser.role === 'ngo' ? 'group_role_ngo' : 'group_role_member';
-            destination.posts.unshift({
-                id: `post_home_${createdAt}`,
-                author: state.currentUser.name,
-                role: t(roleKey),
-                roleKey,
-                authorPhoto: state.currentUser.avatar,
-                text,
-                image: postMedia[0]?.url || null,
-                mediaUrls: postMedia.filter(isHomeFeedImage).map(media => media.url),
-                mediaUrl: postMedia[0]?.url || null,
-                mediaType: postMedia[0]
-                    ? isHomeFeedVideo(postMedia[0]) ? 'video' : 'image'
-                    : null,
-                comments: [],
-                dateKey: 'group_now',
-                createdAt
-            });
-            state.profilePosts.unshift({
-                id: `profile_post_${createdAt}`,
-                type: 'post',
-                authorId: state.currentUser.id,
-                author: state.currentUser.name,
-                handle: state.currentUser.handle || '@' + state.currentUser.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
-                avatar: state.currentUser.avatar,
-                textEs: currentLang === 'es' ? text : '',
-                textEn: currentLang === 'en' ? text : '',
-                image: postMedia[0]?.url || null,
-                dateTime: profilePostDateTime(),
-                createdAt,
-                likes: 0,
-                reposts: 0,
-                shares: 0,
-                comments: [],
-                likedByCurrentUser: false,
-                groupId: destination.id
+            destinations.forEach((destination, index) => {
+                const postCreatedAt = createdAt + index;
+                destination.posts.unshift({
+                    id: `post_home_${postCreatedAt}`,
+                    author: state.currentUser.name,
+                    role: t(roleKey),
+                    roleKey,
+                    authorPhoto: state.currentUser.avatar,
+                    text,
+                    image: postMedia[0]?.url || null,
+                    mediaUrls: postMedia.filter(isHomeFeedImage).map(media => media.url),
+                    mediaUrl: postMedia[0]?.url || null,
+                    mediaType: postMedia[0]
+                        ? isHomeFeedVideo(postMedia[0]) ? 'video' : 'image'
+                        : null,
+                    comments: [],
+                    dateKey: 'group_now',
+                    createdAt: postCreatedAt
+                });
+                state.profilePosts.unshift({
+                    id: `profile_post_${postCreatedAt}`,
+                    type: 'post',
+                    authorId: state.currentUser.id,
+                    author: state.currentUser.name,
+                    handle: state.currentUser.handle || '@' + state.currentUser.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+                    avatar: state.currentUser.avatar,
+                    textEs: currentLang === 'es' ? text : '',
+                    textEn: currentLang === 'en' ? text : '',
+                    image: postMedia[0]?.url || null,
+                    dateTime: profilePostDateTime(),
+                    createdAt: postCreatedAt,
+                    likes: 0,
+                    reposts: 0,
+                    shares: 0,
+                    comments: [],
+                    likedByCurrentUser: false,
+                    groupId: destination.id
+                });
             });
             state.homeFeedTab = 'for-you';
             state.homeFeedDraft = '';
@@ -16254,6 +16378,7 @@
             const userGroupMembership = new Map(
                 state.groups.map(item => [item.id, isGroupMemberOrManager(item)])
             );
+            const favoriteGroupIds = new Set(getFavoriteGroupIds());
             const visibleGroups = state.groups
                 .filter(item =>
                     isGroupApproved(item)
@@ -16262,7 +16387,10 @@
                     && (state.groupFilter === 'all' || item.type === state.groupFilter)
                     && (!selectedCountryFilters.groups || getCountryCode(item.country, item.location) === selectedCountryFilters.groups)
                 )
-                .sort((a, b) => Number(userGroupMembership.get(b.id)) - Number(userGroupMembership.get(a.id)));
+                .sort((a, b) =>
+                    Number(favoriteGroupIds.has(b.id)) - Number(favoriteGroupIds.has(a.id))
+                    || Number(userGroupMembership.get(b.id)) - Number(userGroupMembership.get(a.id))
+                );
 
             canvas.innerHTML = `
                 <section class="max-w-7xl mx-auto px-4 py-10 sm:px-6 lg:px-8">
@@ -16314,6 +16442,7 @@
                                                     <h2 class="text-lg font-black text-slate-900">${escapeHTML(groupText(item, 'name'))}</h2>
                                                     ${userGroupMembership.get(item.id) ? `<span class="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-primary-700 ring-1 ring-primary-200"><i class="fa-solid ${isCurrentAccountGroup(item) ? 'fa-crown' : 'fa-circle-check'}" aria-hidden="true"></i> ${t(isCurrentAccountGroup(item) ? 'group_your_group' : 'group_joined')}</span>` : ''}
                                                     ${item.official ? `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> ${t('group_verified_ngo')}</span>` : ''}
+                                                    ${renderGroupFavoriteButton(item, favoriteGroupIds.has(item.id))}
                                                 </div>
                                                 <p class="mt-1 font-mono text-[11px] font-semibold text-slate-500">${escapeHTML(item.handle)}</p>
                                             </div>
@@ -16378,6 +16507,7 @@
             }
             loadSupabaseGroupDetailData(group.id);
             const canManageGroup = canEditGroupInfo(group);
+            const isFavorite = getFavoriteGroupIds().includes(group.id);
             const projects = state.projects;
             const supabaseGroupPosts = state.supabaseFeedPosts.filter(post => post.groupId === group.id);
             const groupPosts = [...new Map(
@@ -16421,6 +16551,7 @@
                                 </div>
                                 <div class="flex shrink-0 flex-col items-end gap-2">
                                     ${renderEntityReportButton('group', group, '', 'group-cover-report-button')}
+                                    ${renderGroupFavoriteButton(group, isFavorite, true)}
                                     ${canManageGroup
                                         ? `<button type="button" onclick="openGroupSettingsModal('${escapeHTML(group.id)}')" class="w-44 max-w-full rounded-xl border border-white/50 bg-slate-950/45 px-4 py-2.5 text-center text-xs font-bold leading-normal text-white backdrop-blur-sm transition-colors hover:bg-slate-950/65">${t('group_edit_info_photos')}</button>`
                                         : `<button type="button" onclick="openGroupAllianceRequestModal('${escapeHTML(group.id)}')" class="w-44 max-w-full rounded-xl border border-white/50 bg-slate-950/45 px-4 py-2.5 text-center text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-slate-950/65">${t('group_request_alliance')}</button>`}
