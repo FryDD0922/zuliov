@@ -925,17 +925,19 @@
                 home_feed_select_group: "Selecciona un grupo",
                 home_feed_group_required: "Debes seleccionar un grupo antes de publicar.",
                 home_feed_change_destination: "Cambiar",
-                home_feed_search_destinations: "Buscar tus grupos u organizaciones...",
+                home_feed_search_destinations: "Buscar tus grupos...",
                 home_feed_destination_group: "GRUPO",
-                home_feed_destination_organization: "ONG",
                 home_feed_destination_managed: "Administrado por ti",
                 home_feed_destination_following: "Siguiendo",
-                home_feed_no_destinations: "Únete o crea un grupo u organización antes de publicar.",
-                home_feed_no_destination_results: "No se encontraron grupos u organizaciones.",
+                home_feed_loading_groups: "Cargando tus grupos...",
+                home_feed_no_groups_to_post: "Todavía no perteneces a ningún grupo. Explora los grupos o crea uno para publicar.",
+                home_feed_explore_groups: "Explorar grupos",
+                home_feed_create_group: "Crear un grupo",
+                home_feed_no_destination_results: "No se encontraron grupos.",
                 home_feed_add_media: "Añadir foto o archivo multimedia",
                 home_feed_post: "Publicar",
                 home_feed_destination_error: "No se pudo encontrar la comunidad global.",
-                home_feed_global_destination: "Feed general",
+                home_feed_group_unavailable: "Grupo no disponible",
                 home_feed_post_success: "Tu publicación se añadió a {group}.",
                 home_feed_media_preview: "Vista previa de la imagen",
                 home_feed_media_type_error: "Selecciona un archivo de imagen o video.",
@@ -947,7 +949,7 @@
                 home_feed_delete_post_confirm: "¿Seguro que quieres eliminar esta publicación?",
                 home_feed_delete_post_success: "Publicación eliminada.",
                 home_feed_delete_post_error: "No se pudo eliminar la publicación. Inténtalo de nuevo.",
-                home_feed_following_empty: "Aún no sigues grupos, organizaciones o personas con publicaciones en el feed.",
+                home_feed_following_empty: "Aún no hay publicaciones de tus grupos, grupos aliados o grupos que sigues.",
                 home_feed_posted_in: "Publicado en:",
                 profile_activity_personal_post: "Publicación personal pública",
                 home_feed_like: "Me gusta",
@@ -2116,17 +2118,19 @@
                 home_feed_select_group: "Select a group",
                 home_feed_group_required: "You must select a group before posting.",
                 home_feed_change_destination: "Change",
-                home_feed_search_destinations: "Search your groups or organizations...",
+                home_feed_search_destinations: "Search your groups...",
                 home_feed_destination_group: "GROUP",
-                home_feed_destination_organization: "NGO",
                 home_feed_destination_managed: "Managed by you",
                 home_feed_destination_following: "Following",
-                home_feed_no_destinations: "Join or create a group or organization before posting.",
-                home_feed_no_destination_results: "No matching groups or organizations found.",
+                home_feed_loading_groups: "Loading your groups...",
+                home_feed_no_groups_to_post: "You are not in a group yet. Explore groups or create one to start posting.",
+                home_feed_explore_groups: "Explore Groups",
+                home_feed_create_group: "Create a Group",
+                home_feed_no_destination_results: "No matching groups found.",
                 home_feed_add_media: "Add Photo/Media",
                 home_feed_post: "Post",
                 home_feed_destination_error: "The global community could not be found.",
-                home_feed_global_destination: "General feed",
+                home_feed_group_unavailable: "Group unavailable",
                 home_feed_post_success: "Your post has been added to {group}.",
                 home_feed_media_preview: "Image preview",
                 home_feed_media_type_error: "Select an image or video file.",
@@ -2138,7 +2142,7 @@
                 home_feed_delete_post_confirm: "Are you sure you want to delete this post?",
                 home_feed_delete_post_success: "Post deleted.",
                 home_feed_delete_post_error: "Could not delete the post. Please try again.",
-                home_feed_following_empty: "You are not following any groups, organizations, or people with posts in the feed yet.",
+                home_feed_following_empty: "There are no posts from your groups, allied groups, or groups you follow yet.",
                 home_feed_posted_in: "Posted in:",
                 profile_activity_personal_post: "Public personal post",
                 home_feed_like: "Like",
@@ -4070,6 +4074,8 @@
             supabaseFeedLoaded: false,
             supabaseFeedPosts: [],
             supabaseFeedGroups: [],
+            supabaseFeedAlliedGroupIds: [],
+            supabaseFeedCommunityGroupIds: [],
             supabaseReportedContentIds: [],
             supabasePendingGroupReportCount: null,
             supabasePendingAdminReportCount: null,
@@ -4969,6 +4975,8 @@
             state.profileFollowedPeopleIds = [];
             state.supabaseFeedPosts = [];
             state.supabaseFeedGroups = [];
+            state.supabaseFeedAlliedGroupIds = [];
+            state.supabaseFeedCommunityGroupIds = [];
             state.supabaseEventEntries = [];
             state.supabaseEventIds = [];
             state.supabaseProjectIds = [];
@@ -12650,7 +12658,7 @@
                             <div class="min-w-0">
                                 <h3 class="line-clamp-2 text-sm font-bold text-slate-900">${escapeHTML(post.content || (post.media_url ? t('home_feed_activity_media_post') : (currentLang === 'es' ? 'Publicación' : 'Post')))}</h3>
                                 <p class="mt-1 text-xs text-slate-500">${escapeHTML(type === 'posts'
-                                    ? group?.name || organization?.name || t('home_feed_global_destination')
+                                    ? group?.name || organization?.name || t('home_feed_group_unavailable')
                                     : group?.name || authorName || (currentLang === 'es' ? 'Publicación' : 'Post'))}${(type === 'posts' ? post.created_at : createdAt) ? ` · ${escapeHTML(formatHomeFeedActivityDate(Date.parse(type === 'posts' ? post.created_at : createdAt)))}` : ''}</p>
                                 ${comment ? renderFeedCommentContent(`feed-activity-comment-${postId}`, comment, 'mt-3 whitespace-pre-wrap break-words text-sm text-slate-700') : ''}
                             </div>
@@ -13493,7 +13501,6 @@
             `;
         }
 
-        const SUPABASE_HOME_FEED_GLOBAL_ID = '__global_feed__';
         let supabaseHomeFeedLoadPromise = null;
 
         function loadSupabaseHomeFeed(force = false) {
@@ -13512,15 +13519,23 @@
                     }
                 }
 
-                const { data: memberships, error: membershipsError } = await window.supabaseClient
-                    .from('group_members')
-                    .select('group_id, role')
-                    .eq('user_id', user.id)
-                    .eq('status', 'active');
-                if (membershipsError) throw membershipsError;
-                const groupIds = [...new Set((memberships || []).map(row => row.group_id).filter(Boolean))];
+                const [membershipsResult, createdGroupsResult] = await Promise.all([
+                    window.supabaseClient.from('group_members')
+                        .select('group_id, role')
+                        .eq('user_id', user.id)
+                        .eq('status', 'active'),
+                    window.supabaseClient.from('groups')
+                        .select('id')
+                        .eq('creator_id', user.id)
+                ]);
+                if (membershipsResult.error) throw membershipsResult.error;
+                if (createdGroupsResult.error) throw createdGroupsResult.error;
+                const memberships = membershipsResult.data || [];
+                const memberGroupIds = [...new Set(memberships.map(row => row.group_id).filter(Boolean))];
+                const creatorGroupIds = (createdGroupsResult.data || []).map(row => row.id).filter(Boolean);
+                const groupIds = [...new Set([...memberGroupIds, ...creatorGroupIds])];
                 const leadershipRoles = new Set(['owner', 'admin', 'moderator']);
-                const membershipManagedGroupIds = (memberships || [])
+                const membershipManagedGroupIds = memberships
                     .filter(row => leadershipRoles.has(String(row.role || '').toLowerCase()))
                     .map(row => row.group_id);
                 let groups = [];
@@ -13530,8 +13545,23 @@
                         .select('id, creator_id, name, category, country, privacy, is_hidden, avatar_url, cover_url, status, created_at')
                         .in('id', groupIds);
                     if (error) throw error;
-                    groups = data || [];
+                    const groupsById = new Map((data || []).map(group => [group.id, group]));
+                    groups = groupIds.map(id => groupsById.get(id)).filter(Boolean);
                 }
+                let alliedGroupIds = [];
+                if (groupIds.length) {
+                    const groupIdFilter = groupIds.join(',');
+                    const { data, error } = await window.supabaseClient.from('group_alliances')
+                        .select('requester_group_id, target_group_id')
+                        .eq('status', 'accepted')
+                        .or(`requester_group_id.in.(${groupIdFilter}),target_group_id.in.(${groupIdFilter})`);
+                    if (error) throw error;
+                    const userGroupIds = new Set(groupIds);
+                    alliedGroupIds = [...new Set((data || [])
+                        .flatMap(alliance => [alliance.requester_group_id, alliance.target_group_id])
+                        .filter(id => id && !userGroupIds.has(id)))];
+                }
+                state.supabaseFeedAlliedGroupIds = alliedGroupIds;
                 state.supabaseFeedGroups = groups.map(row => {
                     const group = {
                         id: row.id,
@@ -13540,6 +13570,7 @@
                         category: row.category || '',
                         country: row.country || null,
                         status: row.status,
+                        isHidden: Boolean(row.is_hidden),
                         createdAt: row.created_at || null,
                         avatar: row.avatar_url || DEFAULT_GROUP_AVATAR,
                         banner: row.cover_url || DEFAULT_GROUP_BANNER,
@@ -13550,7 +13581,7 @@
                             ...(membershipManagedGroupIds.includes(row.id) ? [user.id] : [])
                         ],
                         visibility: row.privacy === 'private' ? 'Private' : 'Open',
-                        joined: true,
+                        joined: memberGroupIds.includes(row.id),
                         posts: [],
                         upcomingEvents: [],
                         eventPosts: []
@@ -13567,14 +13598,15 @@
                     state.groups.push(group);
                     return group;
                 });
-                if (!state.supabaseFeedGroups.some(group => group.id === state.homeFeedDestinationId)) {
-                    state.homeFeedDestinationId = SUPABASE_HOME_FEED_GLOBAL_ID;
+                if (!state.supabaseFeedGroups.some(group => group.id === state.homeFeedDestinationId && isGroupApproved(group))) {
+                    state.homeFeedDestinationId = state.supabaseFeedGroups.find(isGroupApproved)?.id || null;
                 }
 
                 const [followingResult, postsResult, reportsResult] = await Promise.all([
                     window.supabaseClient.from('follows').select('following_id').eq('follower_id', user.id),
                     window.supabaseClient.from('posts')
                         .select('id, author_id, group_id, organization_id, content, media_url, media_type, created_at')
+                        .not('group_id', 'is', null)
                         .order('created_at', { ascending: false })
                         .limit(50),
                     window.supabaseClient.from('content_reports')
@@ -13645,7 +13677,7 @@
                     commentsByPost.set(comment.post_id, entries);
                 });
                 const followedUserIds = new Set((followingResult.data || []).map(row => row.following_id));
-                const joinedGroupIds = new Set(groupIds);
+                const userAndAlliedGroupIds = new Set([...groupIds, ...alliedGroupIds]);
                 const postGroupById = new Map([
                     ...state.supabaseFeedGroups.map(group => [group.id, group]),
                     ...postGroupRows.map(row => [row.id, {
@@ -13657,10 +13689,24 @@
                         createdBy: row.creator_id,
                         creator_id: row.creator_id,
                         status: row.status,
+                        isHidden: Boolean(row.is_hidden),
                         managerIds: row.creator_id ? [row.creator_id] : [],
                         visibility: row.privacy === 'private' ? 'Private' : 'Open'
                     }])
                 ]);
+                const followedGroupIds = [
+                    ...[...postGroupById.values()]
+                        .filter(group => group.creator_id && followedUserIds.has(group.creator_id))
+                        .map(group => group.id),
+                    ...posts
+                        .filter(post => post.group_id && followedUserIds.has(post.author_id))
+                        .map(post => post.group_id)
+                ];
+                state.supabaseFeedCommunityGroupIds = [...new Set([
+                    ...groupIds,
+                    ...alliedGroupIds,
+                    ...followedGroupIds
+                ])];
                 state.supabaseFeedPosts = posts.map(row => {
                     const author = profileById.get(row.author_id);
                     const authorName = [author?.first_name, author?.last_name].filter(Boolean).join(' ') || author?.username || t('group_role_member');
@@ -13692,7 +13738,8 @@
                         date: row.created_at ? new Date(row.created_at).toLocaleString(currentLang === 'es' ? 'es-ES' : 'en-US') : '',
                         isSupabasePost: true,
                         followedByCurrentUser: followedUserIds.has(row.author_id)
-                            || Boolean(row.group_id && joinedGroupIds.has(row.group_id))
+                            || Boolean(row.group_id && userAndAlliedGroupIds.has(row.group_id))
+                            || Boolean(group?.creator_id && followedUserIds.has(group.creator_id))
                     };
                 });
                 state.supabaseFeedLoaded = true;
@@ -13766,28 +13813,50 @@
         }
 
         function getHomeFeedDestinations() {
+            const groups = state.supabaseFeedLoaded
+                ? state.supabaseFeedGroups.filter(isGroupApproved)
+                : isAuthenticated && !isDemoAccount()
+                    ? []
+                    : getProfileGroups().filter(canDiscoverGroup);
+            const destinations = [...new Map(groups.map(group => [group.id, group])).values()];
+            if (!destinations.some(group => group.id === state.homeFeedDestinationId)) {
+                state.homeFeedDestinationId = destinations[0]?.id || null;
+            }
+            return destinations;
+        }
+
+        function getHomeFeedCommunityGroupIds() {
             if (state.supabaseFeedLoaded) {
-                return [
-                    { id: SUPABASE_HOME_FEED_GLOBAL_ID, name: t('home_feed_global_destination'), isGlobal: true },
-                    ...state.supabaseFeedGroups.filter(isGroupApproved)
-                ];
+                return new Set(state.supabaseFeedCommunityGroupIds);
             }
-            const destinations = getProfileGroups().filter(canDiscoverGroup);
-            if (ngoData.isFollowing) {
-                const organizationCommunity = state.groups.find(group => group.id === 'group_cleanwater_official');
-                if (organizationCommunity && canDiscoverGroup(organizationCommunity)) destinations.push(organizationCommunity);
-            }
-            return [...new Map(destinations.map(group => [group.id, group])).values()];
+            const destinations = getHomeFeedDestinations();
+            const followedProfileIds = new Set(Object.entries(state.profileNetworkFollowing || {})
+                .filter(([, following]) => Boolean(following))
+                .map(([profileId]) => profileId));
+            const alliedGroupIds = [
+                ...(state.supabaseFeedAlliedGroupIds || []),
+                ...(state.groupAlliances || [])
+                    .filter(alliance => alliance.status === 'accepted' && alliance.type === 'group')
+                    .map(alliance => alliance.entityId),
+                ...Object.values(state.supabaseGroupDetailData || {}).flatMap(groupData =>
+                    (groupData.alliances || [])
+                        .filter(alliance => alliance.status === 'accepted' && alliance.type === 'group')
+                        .map(alliance => alliance.entityId)
+                )
+            ];
+            const followedGroupIds = state.groups
+                .filter(group => followedProfileIds.has(group.creator_id || group.createdBy))
+                .map(group => group.id);
+            return new Set([
+                ...destinations.map(group => group.id),
+                ...alliedGroupIds,
+                ...followedGroupIds
+            ]);
         }
 
         function getSelectedHomeFeedDestination() {
             const destinations = getHomeFeedDestinations();
-            if (state.supabaseFeedLoaded && state.homeFeedDestinationId === SUPABASE_HOME_FEED_GLOBAL_ID) {
-                return destinations[0];
-            }
-            const selected = destinations.find(group => group.id === state.homeFeedDestinationId) || null;
-            state.homeFeedDestinationId = selected?.id || null;
-            return selected;
+            return destinations.find(group => group.id === state.homeFeedDestinationId) || null;
         }
 
         function toggleHomeFeedDestinationMenu() {
@@ -13824,26 +13893,34 @@
         function renderHomeFeedDestinationPicker() {
             const destination = getSelectedHomeFeedDestination();
             const destinations = getHomeFeedDestinations();
+            const isLoading = isAuthenticated && !isDemoAccount()
+                && state.supabaseFeedLoading && !state.supabaseFeedLoaded;
             const isOpen = Boolean(state.homeFeedDestinationMenuOpen && destinations.length);
             const destinationImage = group => group.id === 'group_cleanwater_official'
                 ? ngoData.logoUrl
                 : group.avatar || group.banner;
             const destinationName = group => groupText(group, 'name');
-            const isGlobalDestination = Boolean(destination?.isGlobal);
 
             return `
                 <div class="relative mb-4">
-                    <button type="button" onclick="toggleHomeFeedDestinationMenu()" aria-expanded="${isOpen}" aria-haspopup="listbox" ${destinations.length ? '' : 'disabled'} class="flex w-full items-center gap-3 rounded-xl border border-primary-200 bg-primary-50/70 px-3 py-2.5 text-left transition hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:cursor-not-allowed disabled:opacity-70">
-                        <span class="shrink-0 text-xs font-bold text-slate-600">${t('home_feed_posting_to')}</span>
-                        ${isGlobalDestination ? `
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white bg-white text-primary-600 shadow-sm"><i class="fa-solid fa-earth-americas" aria-hidden="true"></i></span>
-                            <span class="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">${escapeHTML(destinationName(destination))}</span>
-                        ` : destination ? `
+                    ${destinations.length ? `
+                        <button type="button" onclick="toggleHomeFeedDestinationMenu()" aria-expanded="${isOpen}" aria-haspopup="listbox" class="flex w-full items-center gap-3 rounded-xl border border-primary-200 bg-primary-50/70 px-3 py-2.5 text-left transition hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                            <span class="shrink-0 text-xs font-bold text-slate-600">${t('home_feed_posting_to')}</span>
                             <img src="${escapeHTML(destinationImage(destination) || '')}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 rounded-full border border-white bg-white object-cover shadow-sm">
                             <span class="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">${escapeHTML(destinationName(destination))}</span>
-                        ` : `<span class="min-w-0 flex-1 text-xs ${destinations.length ? 'text-slate-600' : 'text-slate-500'}">${destinations.length ? t('home_feed_select_group') : t('home_feed_no_destinations')}</span>`}
-                        ${destination || destinations.length ? `<span class="shrink-0 text-xs font-bold text-primary-700">${t('home_feed_change_destination')} <i class="fa-solid fa-chevron-down ml-1 text-[9px]" aria-hidden="true"></i></span>` : ''}
-                    </button>
+                            <span class="shrink-0 text-xs font-bold text-primary-700">${t('home_feed_change_destination')} <i class="fa-solid fa-chevron-down ml-1 text-[9px]" aria-hidden="true"></i></span>
+                        </button>
+                    ` : `
+                        <div role="status" aria-live="polite" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+                            <p class="text-sm font-semibold text-slate-700">${t(isLoading ? 'home_feed_loading_groups' : 'home_feed_no_groups_to_post')}</p>
+                            ${!isLoading ? `
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <button type="button" onclick="navigateTo('groups')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-primary-200 hover:text-primary-700">${t('home_feed_explore_groups')}</button>
+                                    <button type="button" onclick="openCreateGroupModal()" class="rounded-lg bg-primary-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-700">${t('home_feed_create_group')}</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `}
                     ${isOpen ? `
                         <div class="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
                             <label for="home-feed-destination-search" class="sr-only">${t('home_feed_search_destinations')}</label>
@@ -13854,18 +13931,7 @@
                                 </div>
                             </div>
                             <div role="listbox" aria-label="${t('home_feed_search_destinations')}" class="max-h-64 overflow-y-auto p-2">
-                                ${state.supabaseFeedLoaded ? `
-                                    <button type="button" role="option" aria-selected="${isGlobalDestination}" onclick="selectHomeFeedDestination('${SUPABASE_HOME_FEED_GLOBAL_ID}')" data-home-feed-destination-option class="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-100 bg-slate-50 text-primary-600"><i class="fa-solid fa-earth-americas" aria-hidden="true"></i></span>
-                                        <span class="min-w-0 flex-1">
-                                            <span class="block truncate text-sm font-semibold text-slate-900">${t('home_feed_global_destination')}</span>
-                                            <span class="mt-1 block text-[10px] text-slate-500">${t('home_feed_destination_following')}</span>
-                                        </span>
-                                        ${isGlobalDestination ? '<i class="fa-solid fa-check text-sm text-primary-600" aria-hidden="true"></i>' : ''}
-                                    </button>
-                                ` : ''}
-                                ${destinations.filter(group => !group.isGlobal).map(group => {
-                                    const isOrganization = group.id === 'group_cleanwater_official';
+                                ${destinations.map(group => {
                                     const managed = (state.currentUser.managedGroupIds || []).includes(group.id)
                                         || (group.managerIds || []).includes(state.currentUser.id)
                                         || group.creator_id === state.currentUser.id;
@@ -13875,7 +13941,7 @@
                                             <span class="min-w-0 flex-1">
                                                 <span class="block truncate text-sm font-semibold text-slate-900">${escapeHTML(destinationName(group))}</span>
                                                 <span class="mt-1 flex items-center gap-1.5">
-                                                    <span class="rounded-full ${isOrganization ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-600'} px-1.5 py-0.5 text-[9px] font-bold">${t(isOrganization ? 'home_feed_destination_organization' : 'home_feed_destination_group')}</span>
+                                                        <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">${t('home_feed_destination_group')}</span>
                                                     <span class="text-[10px] text-slate-500">${t(managed ? 'home_feed_destination_managed' : 'home_feed_destination_following')}</span>
                                                 </span>
                                             </span>
@@ -14160,6 +14226,9 @@
                 .filter(isHomeFeedImage)
                 .map(media => media.url);
             const followedGroups = getProfileGroups();
+            const communityGroupIds = getHomeFeedCommunityGroupIds();
+            const canPublishHomeFeedPost = getHomeFeedDestinations().length > 0
+                && (!isAuthenticated || isDemoAccount() || state.supabaseFeedLoaded);
             const allFeedPosts = state.groups.flatMap(group =>
                 [...group.posts, ...(group.eventPosts || [])].map(post => ({ group, post }))
             );
@@ -14171,38 +14240,34 @@
                 ? state.groups.filter(group => canDiscoverGroup(group) && categoryGroupIds.includes(group.id))
                 : [];
             const groupFeedPosts = allFeedPosts
-                .filter(({ group }) => canDiscoverGroup(group)
+                .filter(({ group }) => communityGroupIds.has(group.id)
+                    && canDiscoverGroup(group)
                     && (!categoryGroupIds || categoryGroupIds.includes(group.id))
-                    && (state.homeFeedTab !== 'following'
-                    || group.joined))
+                )
                 .sort((first, second) => (second.post.createdAt || 0) - (first.post.createdAt || 0));
             const groupActivityPosts = profileActivityPosts
-                .filter(post => post.groupId)
+                .filter(post => post.groupId && communityGroupIds.has(post.groupId))
                 .map(post => ({ group: state.groups.find(item => item.id === post.groupId), profilePost: post }))
                 .filter(({ group }) => group
                     && canDiscoverGroup(group)
                     && (!categoryGroupIds || categoryGroupIds.includes(group.id))
-                    && (state.homeFeedTab !== 'following'
-                        || group.joined));
-            const peopleFeedPosts = profileActivityPosts
-                .filter(post => !post.groupId
-                    && (state.homeFeedTab !== 'following'
-                        || Boolean(state.profileNetworkFollowing[post.authorId])));
+                    && communityGroupIds.has(group.id));
             const localFeedPosts = [
                 ...groupFeedPosts.map(entry => ({ ...entry, type: 'group' })),
-                ...groupActivityPosts.map(entry => ({ ...entry, type: 'profile' })),
-                ...peopleFeedPosts.map(profilePost => ({ profilePost, type: 'profile' }))
+                ...groupActivityPosts.map(entry => ({ ...entry, type: 'profile' }))
             ].sort((first, second) =>
                 (second.post?.createdAt || second.profilePost?.createdAt || Date.parse(second.profilePost?.dateTime || '') || 0)
                 - (first.post?.createdAt || first.profilePost?.createdAt || Date.parse(first.profilePost?.dateTime || '') || 0));
             const supabaseFeedPosts = state.supabaseFeedPosts
-                .filter(post => !categoryGroupIds || (post.groupId && categoryGroupIds.includes(post.groupId)))
-                .filter(post => state.homeFeedTab !== 'following' || post.followedByCurrentUser)
+                .filter(post => post.groupId && communityGroupIds.has(post.groupId))
                 .map(post => ({
                     group: post.groupId ? post.group || state.groups.find(group => group.id === post.groupId) || null : null,
                     post,
                     type: 'supabase'
-                }));
+                }))
+                .filter(({ group }) => group && canDiscoverGroup(group))
+                .filter(({ post }) => !categoryGroupIds || categoryGroupIds.includes(post.groupId))
+                .filter(({ post }) => state.homeFeedTab !== 'following' || post.followedByCurrentUser);
             const feedPosts = state.supabaseFeedLoaded ? supabaseFeedPosts : localFeedPosts;
             const renderFeedPost = entry => entry.type === 'group'
                 ? renderHomeFeedPost(entry.group, entry.post)
@@ -14349,7 +14414,7 @@
                                     <div data-comment-gif-results class="grid max-h-56 grid-cols-3 gap-1 overflow-y-auto p-2"></div>
                                 </section>
                             </div>
-                            <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-bold text-white shadow-subtle transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
+                            <button type="submit" ${canPublishHomeFeedPost ? '' : 'disabled'} class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-bold text-white shadow-subtle transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
                                 <i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>${t('home_feed_post')}
                             </button>
                         </div>
@@ -14616,6 +14681,13 @@
         async function publishHomeFeedPost(event) {
             event.preventDefault();
             const form = event.currentTarget;
+            const destination = getHomeFeedDestinations().find(item => item.id === state.homeFeedDestinationId);
+            if (!destination) {
+                state.homeFeedDestinationError = true;
+                renderApp();
+                showToast(t('home_feed_group_required'), 'info');
+                return;
+            }
             const formData = new FormData(form);
             const rawText = String(formData.get('text') || '');
             const text = rawText.trim();
@@ -14653,13 +14725,6 @@
             } catch (error) {
                 console.error('Unable to verify the Community Feed session.', error);
                 showToast(t('home_feed_action_error'), 'info');
-                return;
-            }
-            const destination = getHomeFeedDestinations().find(item => item.id === state.homeFeedDestinationId);
-            if (!destination) {
-                state.homeFeedDestinationError = true;
-                renderApp();
-                showToast(t('home_feed_group_required'), 'info');
                 return;
             }
             if (authenticatedUser && !state.supabaseFeedLoaded) {
@@ -14711,7 +14776,7 @@
                         .from('posts')
                         .insert({
                             author_id: user.id,
-                            group_id: destination.isGlobal ? null : destination.id,
+                            group_id: destination.id,
                             content: text,
                             media_url: mediaUrl,
                             media_type: mediaType
@@ -14721,7 +14786,7 @@
                     if (insertError) throw insertError;
                     upsertSupabaseProfilePost(createdPost);
 
-                    const destinationName = destination.isGlobal ? t('home_feed_global_destination') : groupText(destination, 'name');
+                    const destinationName = groupText(destination, 'name');
                     state.supabaseFeedPosts.unshift({
                         id: createdPost.id,
                         authorId: user.id,
@@ -14734,7 +14799,7 @@
                         mediaUrl,
                         mediaType,
                         groupId: createdPost.group_id,
-                        group: destination.isGlobal ? null : destination,
+                        group: destination,
                         groupName: destinationName,
                         comments: [],
                         likes: 0,
@@ -15503,18 +15568,13 @@
         }
 
         function renderHomeFeedPost(group, post) {
+            if (!group?.id) return '';
             const content = postContent(post);
-            const feedGroup = group || {
-                id: null,
-                name: t('home_feed_global_destination'),
-                avatar: DEFAULT_GROUP_AVATAR,
-                banner: DEFAULT_GROUP_BANNER
-            };
             const project = state.projects.find(item => item.id === post.projectId);
             const organization = post.organizationId
                 ? getNGODirectoryEntries().find(item => item.id === post.organizationId)
                 : null;
-            const image = post.image || project?.coverImage || organization?.coverImage || group?.banner || feedGroup.banner;
+            const image = post.image || project?.coverImage || organization?.coverImage || group.banner;
             const postImages = Array.isArray(post.mediaUrls) && post.mediaUrls.length
                 ? post.mediaUrls
                 : post.image ? [post.image] : [];
@@ -15530,7 +15590,7 @@
             const repostedPost = post.repostedPost;
             const postedInGroup = (post.targetGroupId
                 ? state.groups.find(item => item.id === post.targetGroupId)
-                : null) || feedGroup;
+                : null) || group;
             const likes = Number(post.likes) || 0;
             const eventGroup = post.eventGroupId
                 ? state.groups.find(item => item.id === post.eventGroupId)
@@ -15542,14 +15602,10 @@
                     <div class="px-4 pt-4 sm:px-5">
                         <div class="mb-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
                             <span class="shrink-0">${t('home_feed_posted_in')}</span>
-                            ${postedInGroup.id
-                                ? `<button type="button" onclick="openGroup('${escapeHTML(postedInGroup.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(postedInGroup, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                                    <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
-                                    <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
-                                </button>`
-                                : `<span class="inline-flex min-w-0 items-center gap-1.5 font-bold text-primary-700">
-                                    <i class="fa-solid fa-earth-americas" aria-hidden="true"></i><span class="truncate">${escapeHTML(postedInGroup.name)}</span>
-                                </span>`}
+                            <button type="button" onclick="openGroup('${escapeHTML(postedInGroup.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(postedInGroup, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                                <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
+                                <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
+                            </button>
                         </div>
                         <div class="flex items-center gap-3">
                             <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover">
@@ -15597,7 +15653,7 @@
                         <span class="ml-2">${comments.length} ${t('home_feed_comment_count')}</span>
                     </div>
                     <div class="grid grid-cols-5 gap-1 px-3 py-2 sm:px-4">
-                        <button type="button" aria-pressed="${isLiked}" onclick="toggleFeedPostLike('${escapeHTML(group?.id || SUPABASE_HOME_FEED_GLOBAL_ID)}', '${escapeHTML(post.id)}')" class="rounded-lg py-2 text-xs font-semibold ${isLiked ? 'text-primary-700' : 'text-slate-500 hover:bg-slate-50 hover:text-primary-600'}">
+                        <button type="button" aria-pressed="${isLiked}" onclick="toggleFeedPostLike('${escapeHTML(group.id)}', '${escapeHTML(post.id)}')" class="rounded-lg py-2 text-xs font-semibold ${isLiked ? 'text-primary-700' : 'text-slate-500 hover:bg-slate-50 hover:text-primary-600'}">
                             <i class="fa-${isLiked ? 'solid' : 'regular'} fa-heart mr-1.5" aria-hidden="true"></i>${t('home_feed_like')}
                         </button>
                         <button type="button" aria-expanded="${commentsVisible}" onclick="toggleGroupPostComments('${escapeHTML(post.id)}')" class="rounded-lg py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-primary-600">
@@ -15606,10 +15662,10 @@
                         ${post.isSupabasePost ? '' : `<button type="button" title="${t('browse_repost')}" aria-label="${t('browse_repost')}" onclick="repostBrowseItem('post', '${escapeHTML(post.id)}', '${escapeHTML(group.id)}')" class="rounded-lg py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                             <i class="fa-solid fa-retweet mr-1.5" aria-hidden="true"></i>${t('browse_repost')}
                         </button>`}
-                        <button type="button" onclick="shareGroupPost('${escapeHTML(group?.id || SUPABASE_HOME_FEED_GLOBAL_ID)}', '${escapeHTML(post.id)}')" class="rounded-lg py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-primary-600">
+                        <button type="button" onclick="shareGroupPost('${escapeHTML(group.id)}', '${escapeHTML(post.id)}')" class="rounded-lg py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-primary-600">
                             <i class="fa-solid fa-share-nodes mr-1.5" aria-hidden="true"></i>${t('home_feed_share')}
                         </button>
-                        ${canReportPost ? `<button type="button" ${postReported ? 'disabled' : `onclick="openContentReportModal('feedPost', '${escapeHTML(group?.id || SUPABASE_HOME_FEED_GLOBAL_ID)}', '${escapeHTML(post.id)}')"`} class="rounded-lg py-2 text-xs font-semibold ${postReported ? 'cursor-default text-rose-600' : 'text-slate-500 hover:bg-rose-50 hover:text-rose-600'}">
+                        ${canReportPost ? `<button type="button" ${postReported ? 'disabled' : `onclick="openContentReportModal('feedPost', '${escapeHTML(group.id)}', '${escapeHTML(post.id)}')"`} class="rounded-lg py-2 text-xs font-semibold ${postReported ? 'cursor-default text-rose-600' : 'text-slate-500 hover:bg-rose-50 hover:text-rose-600'}">
                             <i class="fa-regular fa-flag mr-1.5" aria-hidden="true"></i>${postReported ? t('comment_reported') : t('comment_report')}
                         </button>` : ''}
                     </div>
@@ -15624,7 +15680,7 @@
                                     </button>` : ''}
                                 </div>
                             `).join('')}
-                            <form onsubmit="addGroupComment(event, '${escapeHTML(group?.id || SUPABASE_HOME_FEED_GLOBAL_ID)}', '${escapeHTML(post.id)}')" class="flex items-center gap-2">
+                            <form onsubmit="addGroupComment(event, '${escapeHTML(group.id)}', '${escapeHTML(post.id)}')" class="flex items-center gap-2">
                                 <label class="sr-only" for="home-feed-comment-${escapeHTML(post.id)}">${t('group_comment_label')}</label>
                                 <input id="home-feed-comment-${escapeHTML(post.id)}" name="comment" maxlength="500" placeholder="${t('group_comment_placeholder')}" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-primary-400">
                                 <input type="hidden" name="gif" data-comment-gif-input>
@@ -19767,6 +19823,18 @@
             if (!entity) return;
             try {
                 const user = await getProjectAuthenticatedUser();
+                if (!state.supabaseFeedLoaded && !isDemoAccount()) {
+                    await loadSupabaseHomeFeed();
+                    if (!state.supabaseFeedLoaded) {
+                        throw new Error('The Community Feed could not be loaded.');
+                    }
+                }
+                const destination = getHomeFeedDestinations()
+                    .find(group => group.id === state.homeFeedDestinationId);
+                if (!destination) {
+                    showToast(t('home_feed_no_groups_to_post'), 'info');
+                    return;
+                }
                 const shareUrl = `${window.location.origin}${window.location.pathname}#discover`;
                 const entityLabel = kind === 'organizations'
                     ? (currentLang === 'es' ? 'Organización compartida' : 'Organization shared')
@@ -19776,7 +19844,7 @@
                 const { data: createdPost, error } = await window.supabaseClient.from('posts')
                     .insert({
                         author_id: user.id,
-                        group_id: null,
+                        group_id: destination.id,
                         organization_id: null,
                         content: `${entityLabel}: ${entity.name} (${entity.handle || entity.id})\\n${shareUrl}`
                     })
@@ -20961,9 +21029,7 @@
             const candidateGroupId = entityType === 'group'
                 ? content.id
                 : content.groupId || parentPost?.groupId || parentGroupId || (
-                    type === 'feedPost' && ownerId !== SUPABASE_HOME_FEED_GLOBAL_ID
-                        ? ownerId
-                        : null
+                    type === 'feedPost' ? ownerId : null
                 );
             const hasSupabaseGroupAssociation = (type === 'feedPost' && content.isSupabasePost)
                 || (type === 'feedComment' && parentPost?.isSupabasePost)
