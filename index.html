@@ -1083,6 +1083,7 @@
                 org_proposal_registration_placeholder: "p. ej., EIN, RIF, RUT o número de registro de ONG",
                 org_proposal_country: "País",
                 org_proposal_country_placeholder: "Selecciona un país",
+                org_proposal_country_required: "Selecciona un país o Global para continuar.",
                 org_proposal_mission: "Misión y trabajo comunitario",
                 org_proposal_mission_placeholder: "Describe brevemente su propósito y el impacto que busca.",
                 org_proposal_website: "Sitio web (opcional)",
@@ -2301,6 +2302,7 @@
                 org_proposal_registration_placeholder: "e.g., EIN, RIF, RUT, or NGO registration number",
                 org_proposal_country: "Country",
                 org_proposal_country_placeholder: "Select a country",
+                org_proposal_country_required: "Select a country or Global to continue.",
                 org_proposal_mission: "Mission and community work",
                 org_proposal_mission_placeholder: "Briefly describe its purpose and the impact it aims to make.",
                 org_proposal_website: "Website (optional)",
@@ -5332,7 +5334,7 @@
                 : state.currentUser;
             const isPersonalActive = state.currentUser.role !== 'ngo';
             const personalAvatar = personalUser.avatar
-                ? `<img src="${escapeHTML(personalUser.avatar)}" alt="" class="h-full w-full object-cover">`
+                ? `<img src="${escapeHTML(personalUser.avatar)}" alt="" class="h-full w-full object-cover" loading="lazy">`
                 : `<span class="flex h-full w-full items-center justify-center bg-primary-100 text-xs font-bold text-primary-700">${escapeHTML(personalUser.name.split(' ').map(part => part[0]).join(''))}</span>`;
 
             document.getElementById('modal-container').innerHTML = `
@@ -5881,10 +5883,10 @@
     <dialog id="support-modal" aria-labelledby="support-modal-title" onclick="if(event.target === this) closeSupportModal()" class="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-left text-slate-900 shadow-2xl backdrop:bg-transparent dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
         <article class="overflow-hidden rounded-2xl">
             <div class="relative h-40 overflow-hidden bg-slate-900 sm:h-48">
-                <img src="assets/Patreon.png" alt="" class="h-full w-full object-cover">
+                <img src="assets/Patreon.png" alt="" class="h-full w-full object-cover" loading="lazy">
                 <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/10 to-transparent"></div>
                 <div class="absolute bottom-4 left-5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-white shadow-lg">
-                    <img src="assets/logo.png" alt="Zuliov" class="h-full w-full rounded-lg object-contain">
+                    <img src="assets/logo.png" alt="Zuliov" class="h-full w-full rounded-lg object-contain" loading="lazy">
                 </div>
                 <button type="button" id="support-modal-close" onclick="closeSupportModal()" aria-label="Close support window" class="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/50 text-white transition-colors hover:bg-slate-950/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -6004,7 +6006,7 @@
     <footer class="bg-white border-t border-slate-200/80 py-10 mt-16">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col items-center gap-3">
-                <img src="assets/logo.png" alt="Zuliov" class="h-10 w-10 rounded-lg object-contain">
+                <img src="assets/logo.png" alt="Zuliov" class="h-10 w-10 rounded-lg object-contain" loading="lazy">
                 <p class="text-center text-xs text-slate-500" id="footer-copy">&copy; 2026 Zuliov</p>
             </div>
         </div>
@@ -7460,6 +7462,7 @@
             es: countryName(code, 'es'),
             en: countryName(code, 'en')
         }));
+        const organizationProposalGlobalCountry = { code: 'global', es: 'Global', en: 'Global' };
         let organizationProposalCountryActiveIndex = -1;
 
         function getOrganizationProposalCountryName(country) {
@@ -7468,6 +7471,7 @@
 
         function findOrganizationProposalCountry(name) {
             const normalizedName = normalizeProjectSearch(String(name || ''));
+            if (normalizedName === 'global') return organizationProposalGlobalCountry;
             return organizationProposalCountries.find(country =>
                 [country.es, country.en].some(countryName =>
                     normalizeProjectSearch(countryName) === normalizedName
@@ -7476,9 +7480,15 @@
         }
 
         function getOrganizationProposalCountryMatches(query) {
-            return organizationProposalCountries
+            const matches = organizationProposalCountries
                 .filter(country => countryMatchesSearch(country.code, getOrganizationProposalCountryName(country), query))
                 .sort((first, second) => getOrganizationProposalCountryName(first).localeCompare(getOrganizationProposalCountryName(second), currentLang));
+            const globalMatches = countryMatchesSearch(
+                organizationProposalGlobalCountry.code,
+                getOrganizationProposalCountryName(organizationProposalGlobalCountry),
+                query
+            );
+            return globalMatches ? [organizationProposalGlobalCountry, ...matches] : matches;
         }
 
         function renderOrganizationProposalCountryOptions(query = '') {
@@ -7495,7 +7505,9 @@
                         onmousedown="event.preventDefault()"
                         onclick="selectOrganizationProposalCountry('${country.code}')"
                         class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-slate-800 hover:bg-slate-100 ${index === organizationProposalCountryActiveIndex ? 'bg-slate-100' : ''}">
-                        ${countryFlagMarkup(country.code, 'h-5 w-7 shrink-0')}
+                        ${country.code === 'global'
+                            ? '<i aria-hidden="true" class="fa-solid fa-globe w-7 shrink-0 text-center text-slate-400"></i>'
+                            : countryFlagMarkup(country.code, 'h-5 w-7 shrink-0')}
                         <span>${escapeHTML(getOrganizationProposalCountryName(country))}</span>
                     </button>
                 `).join('')
@@ -7532,12 +7544,16 @@
         }
 
         function selectOrganizationProposalCountry(countryCode) {
-            const country = organizationProposalCountries.find(option => option.code === countryCode);
+            const country = countryCode === organizationProposalGlobalCountry.code
+                ? organizationProposalGlobalCountry
+                : organizationProposalCountries.find(option => option.code === countryCode);
             const input = document.getElementById('organization-proposal-country');
             const flag = document.getElementById('organization-proposal-country-flag');
             if (!country || !input || !flag) return;
             input.value = getOrganizationProposalCountryName(country);
-            flag.innerHTML = countryFlagImageMarkup(country.code);
+            flag.innerHTML = country.code === organizationProposalGlobalCountry.code
+                ? '<i class="fa-solid fa-globe text-slate-400"></i>'
+                : countryFlagImageMarkup(country.code);
             flag.classList.remove('hidden');
             closeOrganizationProposalCountryOptions();
             input.focus();
@@ -7758,7 +7774,7 @@
             return `
                 <a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="group block overflow-hidden rounded-lg border border-slate-200 bg-white">
                     <span class="block border-b border-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">${escapeHTML(label)}</span>
-                    <img src="${escapeHTML(url)}" alt="${escapeHTML(label)}" class="h-36 w-full object-contain p-2 transition group-hover:scale-[1.02]">
+                    <img src="${escapeHTML(url)}" alt="${escapeHTML(label)}" class="h-36 w-full object-contain p-2 transition group-hover:scale-[1.02]" loading="lazy">
                 </a>`;
         }
 
@@ -7826,9 +7842,9 @@
                 return `
                 <article data-organization-card class="overflow-hidden rounded-xl border border-slate-200">
                     <div class="relative h-28 bg-gradient-to-br from-primary-100 via-slate-100 to-emerald-50">
-                        ${bannerUrl ? `<img src="${escapeHTML(bannerUrl)}" alt="" class="h-full w-full object-cover">` : ''}
+                        ${bannerUrl ? `<img src="${escapeHTML(bannerUrl)}" alt="" class="h-full w-full object-cover" loading="lazy">` : ''}
                         <div class="absolute inset-0 bg-gradient-to-r from-slate-950/20 to-transparent"></div>
-                        ${logoUrl ? `<img src="${escapeHTML(logoUrl)}" alt="" class="absolute bottom-0 left-4 h-16 w-16 translate-y-1/2 rounded-xl border-4 border-white bg-white object-cover shadow-md">` : `<span class="absolute bottom-0 left-4 flex h-16 w-16 translate-y-1/2 items-center justify-center rounded-xl border-4 border-white bg-white text-2xl text-slate-400 shadow-md"><i class="fa-solid fa-building" aria-hidden="true"></i></span>`}
+                        ${logoUrl ? `<img src="${escapeHTML(logoUrl)}" alt="" class="absolute bottom-0 left-4 h-16 w-16 translate-y-1/2 rounded-xl border-4 border-white bg-white object-cover shadow-md" loading="lazy">` : `<span class="absolute bottom-0 left-4 flex h-16 w-16 translate-y-1/2 items-center justify-center rounded-xl border-4 border-white bg-white text-2xl text-slate-400 shadow-md"><i class="fa-solid fa-building" aria-hidden="true"></i></span>`}
                     </div>
                     <div class="flex flex-wrap items-end justify-between gap-4 px-4 pb-4 pt-10">
                         <div class="min-w-0 flex-1">
@@ -7991,7 +8007,7 @@
                 return `
                     <article class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 p-3">
                         <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary-50 text-primary-700">
-                            ${image ? `<img src="${escapeHTML(image)}" alt="" class="h-full w-full object-cover">` : '<i class="fa-solid fa-people-group" aria-hidden="true"></i>'}
+                            ${image ? `<img src="${escapeHTML(image)}" alt="" class="h-full w-full object-cover" loading="lazy">` : '<i class="fa-solid fa-people-group" aria-hidden="true"></i>'}
                         </span>
                         <span class="min-w-0 flex-1">
                             <span class="block max-w-full truncate text-sm font-bold text-slate-900">${escapeHTML(groupText(group, 'name'))}</span>
@@ -8011,7 +8027,7 @@
             const ngosList = followedNGOs.length ? followedNGOs.map(ngo => `
                 <article class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 p-3">
                     <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-white">
-                        <img src="${escapeHTML(ngo.logoUrl)}" alt="" class="h-full w-full object-cover">
+                        <img src="${escapeHTML(ngo.logoUrl)}" alt="" class="h-full w-full object-cover" loading="lazy">
                     </span>
                     <span class="min-w-0 flex-1">
                         <span class="block max-w-full truncate text-sm font-bold text-slate-900">${escapeHTML(ngo.name)}</span>
@@ -8235,7 +8251,7 @@
                         <div class="flex items-start gap-3">
                             <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary-50 text-primary-700">
                                 ${group.avatar || group.banner
-                                    ? `<img src="${escapeHTML(group.avatar || group.banner)}" alt="" class="h-full w-full object-cover">`
+                                    ? `<img src="${escapeHTML(group.avatar || group.banner)}" alt="" class="h-full w-full object-cover" loading="lazy">`
                                     : '<i class="fa-solid fa-people-group" aria-hidden="true"></i>'}
                             </span>
                             <div class="min-w-0 flex-1">
@@ -8487,7 +8503,7 @@
                     <button type="button" role="menuitem" onclick="openGroup('${escapeHTML(group.id)}')" aria-label="${escapeHTML(group.name)}" class="flex w-full items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-left transition-colors hover:bg-slate-100">
                         <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md">
                             ${group.avatar || group.banner
-                                ? `<img src="${escapeHTML(group.avatar || group.banner)}" alt="" class="h-full w-full object-cover">`
+                                ? `<img src="${escapeHTML(group.avatar || group.banner)}" alt="" class="h-full w-full object-cover" loading="lazy">`
                                 : '<i class="fa-solid fa-people-group text-sm text-primary-700" aria-hidden="true"></i>'}
                         </span>
                         <span class="min-w-0 truncate text-sm font-semibold text-slate-700">${escapeHTML(group.name)}</span>
@@ -8860,10 +8876,10 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label for="organization-proposal-country" class="mb-1.5 block text-xs font-semibold text-slate-700">${t('org_proposal_country')}</label>
+                                    <label for="organization-proposal-country" class="mb-1.5 block text-xs font-semibold text-slate-700">${t('org_proposal_country')} <span aria-hidden="true" class="text-rose-600">*</span></label>
                                     <div class="relative" onfocusout="if (!this.contains(event.relatedTarget)) closeOrganizationProposalCountryOptions()">
-                                        <span id="organization-proposal-country-flag" aria-hidden="true" class="absolute left-3 top-1/2 z-10 -translate-y-1/2 ${selectedCountry ? '' : 'hidden'}">${selectedCountry ? countryFlagImageMarkup(selectedCountry.code) : ''}</span>
-                                        <input id="organization-proposal-country" name="country" type="text" required readonly value="${escapeHTML(country)}" placeholder="${t('org_proposal_country_placeholder')}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="organization-proposal-country-options" onclick="openOrganizationProposalCountryOptions()" onkeydown="if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') { event.preventDefault(); openOrganizationProposalCountryOptions(); }" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pl-11 text-sm text-slate-900 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
+                                        <span id="organization-proposal-country-flag" aria-hidden="true" class="absolute left-3 top-1/2 z-10 -translate-y-1/2 ${selectedCountry ? '' : 'hidden'}">${selectedCountry ? selectedCountry.code === organizationProposalGlobalCountry.code ? '<i class="fa-solid fa-globe text-slate-400"></i>' : countryFlagImageMarkup(selectedCountry.code) : ''}</span>
+                                        <input id="organization-proposal-country" name="country" type="text" required aria-required="true" readonly value="${escapeHTML(country)}" placeholder="${t('org_proposal_country_placeholder')}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="organization-proposal-country-options" onclick="openOrganizationProposalCountryOptions()" onkeydown="if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') { event.preventDefault(); openOrganizationProposalCountryOptions(); }" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pl-11 text-sm text-slate-900 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
                                         <div id="organization-proposal-country-popup" class="absolute left-0 right-0 top-full z-30 mt-1 hidden overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
                                             <input id="organization-proposal-country-search" type="search" autocomplete="off" aria-label="${currentLang === 'es' ? 'Buscar país' : 'Search country'}" placeholder="${currentLang === 'es' ? 'Escribe para buscar...' : 'Type to search...'}" oninput="organizationProposalCountryActiveIndex = -1; renderOrganizationProposalCountryOptions(this.value)" onkeydown="handleOrganizationProposalCountrySearch(event)" class="w-full border-b border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-primary-400">
                                             <div id="organization-proposal-country-options" role="listbox" aria-label="${t('org_proposal_country')}" class="max-h-52 overflow-y-auto py-1"></div>
@@ -9068,7 +9084,7 @@
                 const accepted = leader.status === 'accepted';
                 return `
                     <li class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3">
-                        <img src="${escapeHTML(leader.avatar || '')}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover">
+                        <img src="${escapeHTML(leader.avatar || '')}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy">
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-bold text-slate-900">${escapeHTML(leader.name)}</p>
                             <p class="truncate text-xs text-slate-500">${escapeHTML(leader.role)}</p>
@@ -9100,7 +9116,7 @@
                                     <label for="organization-leader-select-button" class="mb-1.5 block text-xs font-semibold text-slate-700">${t('leader_invite_select')}</label>
                                     <button id="organization-leader-select-button" type="button" onclick="openOrganizationLeaderConnectionsModal()" aria-haspopup="dialog" aria-expanded="${organizationLeaderConnectionsModalOpen}" class="flex w-full items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-left text-sm text-slate-700 outline-none transition hover:border-primary-300 focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
                                         ${organizationLeaderSelectedPerson
-                                            ? `<img src="${escapeHTML(organizationLeaderSelectedPerson.avatar)}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover"><span class="min-w-0 flex-1 truncate font-semibold">${escapeHTML(organizationLeaderSelectedPerson.name)}</span><i class="fa-solid fa-chevron-down text-xs text-slate-400" aria-hidden="true"></i>`
+                                            ? `<img src="${escapeHTML(organizationLeaderSelectedPerson.avatar)}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover" loading="lazy"><span class="min-w-0 flex-1 truncate font-semibold">${escapeHTML(organizationLeaderSelectedPerson.name)}</span><i class="fa-solid fa-chevron-down text-xs text-slate-400" aria-hidden="true"></i>`
                                             : `<i class="fa-solid fa-user-plus text-primary-600" aria-hidden="true"></i><span class="flex-1">${t('leader_invite_select')}</span><i class="fa-solid fa-chevron-down text-xs text-slate-400" aria-hidden="true"></i>`}
                                     </button>
                                 </div>
@@ -9175,7 +9191,7 @@
             options.innerHTML = connections.length ? connections.map(person => `
                 <li>
                     <button type="button" onclick="selectOrganizationLeaderConnection('${escapeHTML(person.id)}')" class="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left transition hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
-                        <img src="${escapeHTML(person.avatar)}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover">
+                        <img src="${escapeHTML(person.avatar)}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" loading="lazy">
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-sm font-bold text-slate-900">${escapeHTML(person.name)}</span>
                             <span class="mt-0.5 block truncate text-xs text-slate-500">${escapeHTML(person.role)}</span>
@@ -10361,7 +10377,7 @@
                 const isManagedGroup = entry.type === 'groups'
                     && (state.currentUser.managedGroupIds || []).includes(entry.id);
                 const avatar = entry.image
-                    ? `<img src="${escapeHTML(entry.image)}" alt="" class="h-full w-full object-cover">`
+                    ? `<img src="${escapeHTML(entry.image)}" alt="" class="h-full w-full object-cover" loading="lazy">`
                     : entry.icon?.startsWith('fa-')
                         ? `<i class="fa-solid ${escapeHTML(entry.icon)}" aria-hidden="true"></i>`
                         : escapeHTML(entry.icon || '•');
@@ -10559,7 +10575,7 @@
                         <div class="relative px-6 pb-8 sm:px-10">
                             <div class="-mt-14 flex flex-col gap-5 sm:-mt-16 sm:flex-row sm:items-end sm:justify-between">
                                 <span class="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-primary-100 text-3xl font-black text-primary-700 shadow-floating sm:h-32 sm:w-32">
-                                    ${avatar ? `<img src="${escapeHTML(avatar)}" alt="${escapeHTML(name)}" class="h-full w-full object-cover">` : escapeHTML(name.trim().charAt(0).toUpperCase() || '?')}
+                                    ${avatar ? `<img src="${escapeHTML(avatar)}" alt="${escapeHTML(name)}" class="h-full w-full object-cover" loading="lazy">` : escapeHTML(name.trim().charAt(0).toUpperCase() || '?')}
                                 </span>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <button type="button" aria-pressed="${isFollowing}" onclick="toggleProfileNetworkFollow('${escapeHTML(profile.id)}')" class="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold shadow-xs transition-all ${isFollowing ? 'border border-primary-200 bg-primary-50 text-primary-700' : 'bg-primary-600 text-white hover:bg-primary-700'}">
@@ -10637,7 +10653,7 @@
                         <article class="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
                             <button type="button" onclick="openUserProfile('${escapeHTML(person.id)}')" class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left hover:opacity-80">
                                 ${person.avatar
-                                    ? `<img src="${escapeHTML(person.avatar)}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover">`
+                                    ? `<img src="${escapeHTML(person.avatar)}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" loading="lazy">`
                                     : `<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-700">${escapeHTML(person.name.charAt(0).toUpperCase() || '?')}</span>`}
                                 <span class="min-w-0 flex-1">
                                     <span class="block truncate text-sm font-bold text-slate-900">${escapeHTML(person.name)}</span>
@@ -10964,10 +10980,10 @@
                     || '';
                 const initials = organizationName.trim().split(/\s+/).map(part => part[0]).join('').toUpperCase() || '?';
                 container.innerHTML = organizationAvatar
-                    ? `<img src="${escapeHTML(organizationAvatar)}" alt="${escapeHTML(organizationName)} logo" onerror="handleProfileAvatarImageError(this)" class="h-full w-full object-cover">`
+                    ? `<img src="${escapeHTML(organizationAvatar)}" alt="${escapeHTML(organizationName)} logo" onerror="handleProfileAvatarImageError(this)" class="h-full w-full object-cover" loading="lazy">`
                     : `<span aria-hidden="true">${escapeHTML(initials)}</span>`;
             } else if (user.avatar) {
-                container.innerHTML = `<img src="${escapeHTML(user.avatar)}" onerror="handleProfileAvatarImageError(this)" class="h-full w-full object-cover">`;
+                container.innerHTML = `<img src="${escapeHTML(user.avatar)}" onerror="handleProfileAvatarImageError(this)" class="h-full w-full object-cover" loading="lazy">`;
             } else {
                 const initials = user.name.split(' ').map(n => n[0]).join('');
                 container.innerHTML = `<span>${initials}</span>`;
@@ -10982,7 +10998,7 @@
                 mobileAvatarContainer.innerHTML = '<i class="fa-regular fa-user text-base" aria-hidden="true"></i>';
             } else if (mobileAvatarSource) {
                 const avatarName = user.role === 'ngo' ? activeOrganization?.name || user.name : user.name;
-                mobileAvatarContainer.innerHTML = `<img src="${escapeHTML(mobileAvatarSource)}" alt="${escapeHTML(avatarName)} logo" onerror="handleProfileAvatarImageError(this)" class="h-full w-full rounded-full object-cover">`;
+                mobileAvatarContainer.innerHTML = `<img src="${escapeHTML(mobileAvatarSource)}" alt="${escapeHTML(avatarName)} logo" onerror="handleProfileAvatarImageError(this)" class="h-full w-full rounded-full object-cover" loading="lazy">`;
             } else {
                 const avatarName = user.role === 'ngo' ? activeOrganization?.name || user.name : user.name;
                 const initials = avatarName.trim().split(/\s+/).map(namePart => namePart[0]).join('').toUpperCase() || '?';
@@ -12952,7 +12968,7 @@
                         ${entries.map(({ group, event }) => `
                             <li class="rounded-xl border border-slate-200 p-4">
                                 <div class="flex items-start gap-3">
-                                    <img src="${escapeHTML(event.image || DEFAULT_EVENT_COVER_IMAGE)}" alt="" class="h-14 w-14 shrink-0 rounded-lg object-cover">
+                                    <img src="${escapeHTML(event.image || DEFAULT_EVENT_COVER_IMAGE)}" alt="" class="h-14 w-14 shrink-0 rounded-lg object-cover" loading="lazy">
                                     <div class="min-w-0 flex-1">
                                         <h3 class="truncate text-sm font-bold text-slate-900">${escapeHTML(groupEventText(event, 'title'))}</h3>
                                         <p class="mt-1 text-xs text-slate-500"><i class="fa-regular fa-calendar mr-1.5" aria-hidden="true"></i>${escapeHTML(groupEventText(event, 'dateTime') || groupEventText(event, 'dateShort'))}</p>
@@ -13259,7 +13275,7 @@
                 <div class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm" onclick="closeEventDetailsModal()">
                     <div id="event-details-modal" role="dialog" aria-modal="true" aria-labelledby="event-details-title" tabindex="-1" class="relative z-10 max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-floating animate-modal-in" onclick="event.stopPropagation()">
                         <div class="relative h-48 bg-slate-100 sm:h-64">
-                            <img src="${escapeHTML(event.image || '')}" alt="${escapeHTML(groupEventText(event, 'title'))}" class="h-full w-full object-cover">
+                            <img src="${escapeHTML(event.image || '')}" alt="${escapeHTML(groupEventText(event, 'title'))}" class="h-full w-full object-cover" loading="lazy">
                             <button id="event-details-close" type="button" onclick="closeEventDetailsModal()" aria-label="${t('close')}" title="${t('close')}" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/75 text-xl font-bold text-white transition-colors hover:bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                             </button>
@@ -13349,7 +13365,7 @@
             return `
                 <article class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
                     <div class="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-primary-50">
-                        <img src="${escapeHTML(event.image || DEFAULT_EVENT_COVER_IMAGE)}" alt="${escapeHTML(groupEventText(event, 'title'))}" class="h-full w-full object-cover">
+                        <img src="${escapeHTML(event.image || DEFAULT_EVENT_COVER_IMAGE)}" alt="${escapeHTML(groupEventText(event, 'title'))}" class="h-full w-full object-cover" loading="lazy">
                         <span class="absolute inset-x-0 bottom-0 bg-slate-950/75 px-1 py-1 text-center text-[8px] font-black uppercase leading-tight text-white">${escapeHTML(groupEventText(event, 'dateShort'))}</span>
                     </div>
                     <div class="min-w-0 flex-1">
@@ -14146,7 +14162,7 @@
                 <article class="flex items-center gap-2 rounded-xl border border-slate-200 p-3 transition-colors hover:border-primary-200">
                     <button type="button" role="checkbox" aria-checked="${selectedIds.has(group.id)}" aria-label="${t(selectedIds.has(group.id) ? 'home_feed_deselect_destination' : 'home_feed_select_destination')}: ${escapeHTML(groupText(group, 'name'))}" onclick="toggleHomeFeedDestinationSelection('${escapeHTML(group.id)}')" data-home-feed-destination-option class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
                         <span aria-hidden="true" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border ${selectedIds.has(group.id) ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-300 bg-white text-transparent'}">${selectedIds.has(group.id) ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}</span>
-                        <img src="${escapeHTML(destinationImage(group) || '')}" alt="" aria-hidden="true" class="h-11 w-11 shrink-0 rounded-full border border-slate-100 bg-slate-50 object-cover">
+                        <img src="${escapeHTML(destinationImage(group) || '')}" alt="" aria-hidden="true" class="h-11 w-11 shrink-0 rounded-full border border-slate-100 bg-slate-50 object-cover" loading="lazy">
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-sm font-semibold text-slate-900">${escapeHTML(groupText(group, 'name'))}</span>
                             <span class="mt-1 flex items-center gap-1.5">
@@ -14576,14 +14592,14 @@
                     <aside aria-label="${t('home_feed_profile_summary')}" class="hidden space-y-6 lg:col-span-3 lg:block">
                         <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-subtle">
                             <div class="relative h-20 w-full overflow-hidden bg-gradient-to-br from-slate-950 via-slate-800 to-primary-950">
-                                ${state.currentUser.coverImage ? `<img src="${escapeHTML(state.currentUser.coverImage)}" alt="" onerror="this.classList.add('hidden')" class="h-full w-full object-cover">` : ''}
+                                ${state.currentUser.coverImage ? `<img src="${escapeHTML(state.currentUser.coverImage)}" alt="" onerror="this.classList.add('hidden')" class="h-full w-full object-cover" loading="lazy">` : ''}
                             </div>
                             <div class="px-4 pb-4">
                                 <div class="-mt-7 flex items-end justify-between">
                                     <button type="button" onclick="navigateTo('${state.currentUser.role === 'ngo' ? 'ngo-profile' : 'profile'}')" aria-label="${t('profile_view')}: ${escapeHTML(state.currentUser.name)}" class="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                                         <span class="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-gradient-to-br from-primary-600 to-primary-800 text-lg font-black text-white">
                                             ${state.currentUser.avatar
-                                                ? `<img src="${escapeHTML(state.currentUser.avatar)}" alt="" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')" class="absolute inset-0 h-full w-full object-cover"><span class="hidden">${escapeHTML(state.currentUser.name.trim().charAt(0).toUpperCase() || '?')}</span>`
+                                                ? `<img src="${escapeHTML(state.currentUser.avatar)}" alt="" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')" class="absolute inset-0 h-full w-full object-cover" loading="lazy"><span class="hidden">${escapeHTML(state.currentUser.name.trim().charAt(0).toUpperCase() || '?')}</span>`
                                                 : `<span>${escapeHTML(state.currentUser.name.trim().charAt(0).toUpperCase() || '?')}</span>`}
                                         </span>
                                     </button>
@@ -14624,7 +14640,7 @@
                                     <li>
                                         <button type="button" onclick="openEventDetailsModal('${escapeHTML(group.id)}', '${escapeHTML(event.id)}', this)" class="flex w-full min-w-0 items-center gap-3 rounded-lg text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                                             <span class="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-primary-50">
-                                                <img src="${escapeHTML(event.image || DEFAULT_EVENT_COVER_IMAGE)}" alt="" class="h-full w-full object-cover">
+                                                <img src="${escapeHTML(event.image || DEFAULT_EVENT_COVER_IMAGE)}" alt="" class="h-full w-full object-cover" loading="lazy">
                                                 <span class="absolute inset-x-0 bottom-0 bg-slate-950/75 px-0.5 py-0.5 text-center text-[7px] font-black uppercase leading-tight text-white">${escapeHTML(groupEventText(event, 'dateShort'))}</span>
                                             </span>
                                             <span class="min-w-0 flex-1">
@@ -15660,7 +15676,7 @@
                             return `
                                 <button type="button" onclick="selectGroupForModeration('${escapeHTML(group.id)}')" aria-label="${escapeHTML(groupText(group, 'name'))}, ${pendingCountLabel(exactPendingCount)}" class="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-primary-300 hover:bg-primary-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                                     <span class="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                                        <img src="${escapeHTML(group.banner || '')}" alt="" class="h-full w-full object-cover">
+                                        <img src="${escapeHTML(group.banner || '')}" alt="" class="h-full w-full object-cover" loading="lazy">
                                     </span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block truncate text-sm font-bold text-slate-900">${escapeHTML(groupText(group, 'name'))}</span>
@@ -15795,7 +15811,7 @@
             if (!organization) return '';
             const logo = typeof organization.logo === 'string'
                 && /^(https?:|data:|assets\/)/i.test(organization.logo)
-                ? `<img src="${escapeHTML(organization.logo)}" alt="" class="h-full w-full object-cover">`
+                ? `<img src="${escapeHTML(organization.logo)}" alt="" class="h-full w-full object-cover" loading="lazy">`
                 : `<span role="img" aria-label="${escapeHTML(organization.name)} logo">${escapeHTML(organization.logo)}</span>`;
             return `
                 <button type="button" onclick="openNGOProfile('${escapeHTML(organization.id)}')" class="mt-4 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
@@ -15901,12 +15917,12 @@
                         <div class="mb-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
                             <span class="shrink-0">${t('home_feed_posted_in')}</span>
                             <button type="button" onclick="openGroup('${escapeHTML(postedInGroup.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(postedInGroup, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                                <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
+                                <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover" loading="lazy">
                                 <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
                             </button>
                         </div>
                         <div class="flex items-center gap-3">
-                            <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover">
+                            <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" loading="lazy">
                             <div class="min-w-0">
                                 <p class="truncate text-xs font-bold text-slate-900">${escapeHTML(groupPostText(post, 'author') || state.currentUser.name)}</p>
                                 <p class="text-[10px] text-slate-500">${escapeHTML(groupPostText(post, 'role') || t('group_role_member'))} · ${escapeHTML(groupPostText(post, 'date') || t('group_now'))}</p>
@@ -15918,21 +15934,21 @@
                             <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
                                 <p class="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">${t('home_feed_reposted_post')}</p>
                                 <div class="flex items-center gap-2">
-                                    <img src="${escapeHTML(repostedPost.authorPhoto || '')}" alt="" class="h-7 w-7 rounded-full object-cover">
+                                    <img src="${escapeHTML(repostedPost.authorPhoto || '')}" alt="" class="h-7 w-7 rounded-full object-cover" loading="lazy">
                                     <div class="min-w-0">
                                         <p class="truncate text-xs font-bold text-slate-900">${escapeHTML(repostedPost.author)}</p>
                                         <p class="truncate text-[10px] text-slate-500">${escapeHTML(repostedPost.groupName)}</p>
                                     </div>
                                 </div>
                                 ${repostedPost.text ? renderCommunityTranslation(`feed-repost-${post.id}`, repostedPost.text, 'mt-3 break-words whitespace-pre-wrap text-xs leading-relaxed text-slate-700') : ''}
-                                ${repostedPost.image ? `<img src="${escapeHTML(repostedPost.image)}" alt="${t('home_feed_post_image')}" data-lightbox-images="${escapeHTML(JSON.stringify([repostedPost.image]))}" data-lightbox-index="0" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="mt-3 max-h-[420px] w-full cursor-zoom-in rounded-lg object-cover">` : ''}
+                                ${repostedPost.image ? `<img src="${escapeHTML(repostedPost.image)}" alt="${t('home_feed_post_image')}" data-lightbox-images="${escapeHTML(JSON.stringify([repostedPost.image]))}" data-lightbox-index="0" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="mt-3 max-h-[420px] w-full cursor-zoom-in rounded-lg object-cover" loading="lazy">` : ''}
                             </div>
                         ` : organization ? `
                             ${renderHomeFeedOrganizationCard(organization)}
                             ${renderCommunityTranslation(`feed-post-${post.id}`, content, 'mt-3 break-words whitespace-pre-wrap text-sm leading-relaxed text-slate-700')}
                         ` : event ? renderGroupEventPostCard(eventGroup, event) : project ? `
                             <button type="button" onclick="openProjectDetail('${escapeHTML(project.id)}')" class="mt-4 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50">
-                                <img src="${escapeHTML(project.coverImage)}" alt="" class="h-24 w-28 flex-shrink-0 object-cover sm:w-36">
+                                 <img src="${escapeHTML(project.coverImage)}" alt="" class="h-24 w-28 flex-shrink-0 object-cover sm:w-36" loading="lazy">
                                 <span class="flex min-w-0 flex-1 flex-col justify-center p-3">
                                     <span class="text-[10px] font-bold uppercase tracking-wider text-primary-600">${escapeHTML(project.category)}</span>
                                     <span class="mt-1 text-xs font-bold leading-snug text-slate-900">${escapeHTML(localizedProjectText(project, 'title'))}</span>
@@ -16436,7 +16452,7 @@
                                     <div class="p-5">
                                         <div class="flex items-center gap-3">
                                             ${item.avatar || item.banner
-                                                ? `<img src="${escapeHTML(item.avatar || item.banner)}" alt="" aria-hidden="true" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 bg-white object-cover">`
+                                                ? `<img src="${escapeHTML(item.avatar || item.banner)}" alt="" aria-hidden="true" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 bg-white object-cover" loading="lazy">`
                                                 : '<span aria-hidden="true" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-primary-700"><i class="fa-solid fa-people-group"></i></span>'}
                                             <div class="min-w-0">
                                                 ${item.category ? `<p class="text-[10px] font-mono font-bold uppercase tracking-wider text-primary-600">${escapeHTML(groupText(item, 'category'))}</p>` : ''}
@@ -16542,7 +16558,7 @@
                     <button type="button" onclick="showGroupDirectory()" class="mb-5 inline-flex items-center gap-2 text-xs font-bold text-slate-500 transition-colors hover:text-primary-600"><i class="fa-solid fa-arrow-left"></i> ${t('group_back')}</button>
                     <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
                         <div class="relative h-48 bg-slate-900 sm:h-64">
-                            <img src="${escapeHTML(group.banner)}" alt="" class="h-full w-full object-cover">
+                            <img src="${escapeHTML(group.banner)}" alt="" class="h-full w-full object-cover" loading="lazy">
                             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 to-transparent"></div>
                             <div class="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-8">
                                 <div class="text-white">
@@ -16599,7 +16615,7 @@
                                             return `
                                             <article class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
                                                 ${leader.photo
-                                                    ? `<img src="${escapeHTML(leader.photo)}" alt="${escapeHTML(name)}" class="h-12 w-12 shrink-0 rounded-full object-cover">`
+                                                    ? `<img src="${escapeHTML(leader.photo)}" alt="${escapeHTML(name)}" class="h-12 w-12 shrink-0 rounded-full object-cover" loading="lazy">`
                                                     : '<span aria-hidden="true" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700"><i class="fa-solid fa-user"></i></span>'}
                                                 <div class="min-w-0">
                                                     <h3 class="truncate text-xs font-bold text-slate-900">${escapeHTML(name)}</h3>
@@ -16632,7 +16648,7 @@
                                             return `
                                                 <article class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5">
                                                     ${alliance.avatar
-                                                        ? `<img src="${escapeHTML(alliance.avatar)}" alt="" class="h-9 w-9 shrink-0 rounded-lg border border-slate-100 object-cover">`
+                                                        ? `<img src="${escapeHTML(alliance.avatar)}" alt="" class="h-9 w-9 shrink-0 rounded-lg border border-slate-100 object-cover" loading="lazy">`
                                                         : `<span aria-hidden="true" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-lg"><i class="fa-solid ${alliance.type === 'ngo' ? 'fa-building' : 'fa-people-group'}"></i></span>`}
                                                     <div class="min-w-0 flex-1">
                                                         <h3 class="truncate text-[11px] font-bold text-slate-900">${escapeHTML(alliance.name)}</h3>
@@ -16724,7 +16740,7 @@
             ].filter(Boolean).join(' · ');
             const authorIdentity = `
                 ${authorPhoto
-                    ? `<img src="${escapeHTML(authorPhoto)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover">`
+                    ? `<img src="${escapeHTML(authorPhoto)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy">`
                     : `<span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user"></i></span>`}
                 <span class="min-w-0">
                     <span class="block truncate text-xs font-bold text-slate-900">${escapeHTML(groupPostText(post, 'author'))}</span>
@@ -16749,7 +16765,7 @@
                         <div class="mt-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
                             <span class="shrink-0">${t('home_feed_posted_in')}</span>
                             <button type="button" onclick="openGroup('${escapeHTML(postedInGroup.id)}')" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                                <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner || '')}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
+                                <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner || '')}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover" loading="lazy">
                                 <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
                             </button>
                         </div>` : ''}
@@ -16758,7 +16774,7 @@
                         <div class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3">
                             <p class="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">${t('home_feed_reposted_post')}</p>
                             <div class="flex items-center gap-2">
-                                <img src="${escapeHTML(repostedPost.authorPhoto || '')}" alt="" class="h-7 w-7 rounded-full object-cover">
+                                <img src="${escapeHTML(repostedPost.authorPhoto || '')}" alt="" class="h-7 w-7 rounded-full object-cover" loading="lazy">
                                 <div class="min-w-0">
                                     <p class="truncate text-xs font-bold text-slate-900">${escapeHTML(repostedPost.author)}</p>
                                     <p class="truncate text-[10px] text-slate-500">${escapeHTML(repostedPost.groupName)}</p>
@@ -16771,7 +16787,7 @@
                     ${organization ? renderHomeFeedOrganizationCard(organization) : ''}
                     ${project ? `
                         <button type="button" onclick="openProjectDetail('${project.id}')" class="mt-4 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50">
-                            <img src="${escapeHTML(project.coverImage)}" alt="" class="h-24 w-28 flex-shrink-0 object-cover sm:w-36">
+                            <img src="${escapeHTML(project.coverImage)}" alt="" class="h-24 w-28 flex-shrink-0 object-cover sm:w-36" loading="lazy">
                             <span class="flex min-w-0 flex-1 flex-col justify-center p-3">
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-primary-600">${escapeHTML(project.category)} · Proyecto Zuliov</span>
                                 <span class="mt-1 text-xs font-bold leading-snug text-slate-900">${escapeHTML(project.title)}</span>
@@ -17169,7 +17185,7 @@
                     return `
                         <article class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                             ${alliance.avatar
-                                ? `<img src="${escapeHTML(alliance.avatar)}" alt="${escapeHTML(alliance.name)}" class="h-11 w-11 shrink-0 rounded-xl border border-slate-100 object-cover">`
+                                ? `<img src="${escapeHTML(alliance.avatar)}" alt="${escapeHTML(alliance.name)}" class="h-11 w-11 shrink-0 rounded-xl border border-slate-100 object-cover" loading="lazy">`
                                 : `<span aria-hidden="true" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-xl"><i class="fa-solid ${alliance.type === 'ngo' ? 'fa-building' : 'fa-people-group'}"></i></span>`}
                             <div class="min-w-0 flex-1">
                                 <h3 class="truncate text-sm font-bold text-slate-900">${escapeHTML(alliance.name)}</h3>
@@ -17218,7 +17234,7 @@
                 ? matchingLeaders.map(leader => `
                     <article class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                         ${leader.photo
-                            ? `<img src="${escapeHTML(leader.photo)}" alt="${escapeHTML(leader.name || '')}" class="h-12 w-12 shrink-0 rounded-full object-cover">`
+                            ? `<img src="${escapeHTML(leader.photo)}" alt="${escapeHTML(leader.name || '')}" class="h-12 w-12 shrink-0 rounded-full object-cover" loading="lazy">`
                             : '<span aria-hidden="true" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-primary-700"><i class="fa-solid fa-user"></i></span>'}
                         <div class="min-w-0">
                             <h3 class="truncate text-sm font-bold text-slate-900">${escapeHTML(leader.name || (currentLang === 'es' ? 'Miembro del grupo' : 'Group member'))}</h3>
@@ -17378,7 +17394,7 @@
                                     <article class="rounded-2xl border border-slate-200 bg-white p-3">
                                         <div class="flex min-w-0 items-center gap-3">
                                             ${group.avatar
-                                                ? `<img src="${escapeHTML(group.avatar)}" alt="" class="h-11 w-11 shrink-0 rounded-xl border border-slate-100 object-cover">`
+                                                ? `<img src="${escapeHTML(group.avatar)}" alt="" class="h-11 w-11 shrink-0 rounded-xl border border-slate-100 object-cover" loading="lazy">`
                                                 : `<span aria-hidden="true" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-xl"><i class="fa-solid ${group.type === 'ngo' ? 'fa-building' : 'fa-people-group'}"></i></span>`}
                                             <div class="min-w-0 flex-1">
                                                 <h3 class="truncate text-sm font-bold text-slate-900">${escapeHTML(group.name)}</h3>
@@ -17452,7 +17468,7 @@
                                         <form onsubmit="saveGroupMemberLeadership(event, '${escapeHTML(item.user_id)}')" class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                                             <div class="flex items-center gap-3">
                                                 ${item.photo
-                                                    ? `<img src="${escapeHTML(item.photo)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover">`
+                                                    ? `<img src="${escapeHTML(item.photo)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy">`
                                                     : '<span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-primary-700"><i class="fa-solid fa-user"></i></span>'}
                                                 <div class="min-w-0 flex-1">
                                                     <h3 class="truncate text-sm font-bold text-slate-900">${escapeHTML(name)}</h3>
@@ -17479,9 +17495,9 @@
                                 return `
                                     <article class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                                         ${isLeaders
-                                            ? `<img src="${escapeHTML(item.photo)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover">`
+                                            ? `<img src="${escapeHTML(item.photo)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy">`
                                             : item.avatar
-                                                ? `<img src="${escapeHTML(item.avatar)}" alt="" class="h-10 w-10 shrink-0 rounded-xl object-cover">`
+                                                ? `<img src="${escapeHTML(item.avatar)}" alt="" class="h-10 w-10 shrink-0 rounded-xl object-cover" loading="lazy">`
                                                 : `<span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl"><i class="fa-solid ${item.type === 'ngo' ? 'fa-building' : 'fa-people-group'}"></i></span>`}
                                         <div class="min-w-0 flex-1">
                                             <h3 class="truncate text-sm font-bold text-slate-900">${escapeHTML(name)}</h3>
@@ -17499,10 +17515,10 @@
                                     <article class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                                         ${isLeaders
                                             ? item.photo
-                                                ? `<img src="${escapeHTML(item.photo)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover">`
+                                                ? `<img src="${escapeHTML(item.photo)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy">`
                                                 : '<span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-primary-700"><i class="fa-solid fa-user"></i></span>'
                                             : item.avatar
-                                                ? `<img src="${escapeHTML(item.avatar)}" alt="" class="h-10 w-10 shrink-0 rounded-xl object-cover">`
+                                                ? `<img src="${escapeHTML(item.avatar)}" alt="" class="h-10 w-10 shrink-0 rounded-xl object-cover" loading="lazy">`
                                                 : `<span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl"><i class="fa-solid ${item.type === 'ngo' ? 'fa-building' : 'fa-people-group'}"></i></span>`}
                                         <div class="min-w-0 flex-1">
                                             <h3 class="truncate text-sm font-bold text-slate-900">${escapeHTML(name)}</h3>
@@ -19173,7 +19189,7 @@
             form.querySelector('[data-comment-gif-input]').value = gifUrl;
             const preview = form.querySelector('[data-comment-gif-preview]');
             preview.classList.remove('hidden');
-            preview.innerHTML = `<span class="relative block"><img src="${escapeHTML(gifUrl)}" alt="${currentLang === 'es' ? 'Vista previa del GIF' : 'GIF preview'}" class="h-10 w-14 rounded-lg object-cover"><button type="button" onclick="removeCommentGif(this)" aria-label="${currentLang === 'es' ? 'Quitar GIF' : 'Remove GIF'}" class="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">×</button></span>`;
+            preview.innerHTML = `<span class="relative block"><img src="${escapeHTML(gifUrl)}" alt="${currentLang === 'es' ? 'Vista previa del GIF' : 'GIF preview'}" class="h-10 w-14 rounded-lg object-cover" loading="lazy"><button type="button" onclick="removeCommentGif(this)" aria-label="${currentLang === 'es' ? 'Quitar GIF' : 'Remove GIF'}" class="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">×</button></span>`;
             return true;
         }
 
@@ -19852,7 +19868,7 @@
                     <div class="flex flex-1 flex-col p-5 pt-0">
                         <div class="relative z-10 -mt-8 mb-3 flex items-end justify-between gap-3">
                             <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white text-3xl shadow-card ring-4 ring-white">
-                                ${image && /^https?:|^data:/.test(String(image)) ? `<img src="${escapeHTML(image)}" alt="" class="h-full w-full object-cover">` : `<span aria-hidden="true">${escapeHTML(image || (isGroup ? '👥' : '👤'))}</span>`}
+                                ${image && /^https?:|^data:/.test(String(image)) ? `<img src="${escapeHTML(image)}" alt="" class="h-full w-full object-cover" loading="lazy">` : `<span aria-hidden="true">${escapeHTML(image || (isGroup ? '👥' : '👤'))}</span>`}
                             </div>
                             ${isOrganization && entity.verified ? `<span class="mb-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>${t('ngo_directory_verified')}</span>` : ''}
                         </div>
@@ -19982,10 +19998,10 @@
             container.innerHTML = `
                 <div class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm" role="presentation" onclick="if(event.target === event.currentTarget) closeDiscoverEntityDetails()">
                     <section role="dialog" aria-modal="true" aria-labelledby="discover-detail-title" class="my-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-floating" onclick="event.stopPropagation()">
-                        ${coverImage ? `<div class="relative h-40 bg-slate-100 sm:h-52"><img src="${escapeHTML(coverImage)}" alt="" class="h-full w-full object-cover"><button type="button" onclick="closeDiscoverEntityDetails()" aria-label="${t('close')}" class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/60 text-xl text-white">&times;</button></div>` : `<div class="flex justify-end p-3"><button type="button" onclick="closeDiscoverEntityDetails()" aria-label="${t('close')}" class="flex h-9 w-9 items-center justify-center rounded-full text-xl text-slate-500 hover:bg-slate-100">&times;</button></div>`}
+                        ${coverImage ? `<div class="relative h-40 bg-slate-100 sm:h-52"><img src="${escapeHTML(coverImage)}" alt="" class="h-full w-full object-cover" loading="lazy"><button type="button" onclick="closeDiscoverEntityDetails()" aria-label="${t('close')}" class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/60 text-xl text-white">&times;</button></div>` : `<div class="flex justify-end p-3"><button type="button" onclick="closeDiscoverEntityDetails()" aria-label="${t('close')}" class="flex h-9 w-9 items-center justify-center rounded-full text-xl text-slate-500 hover:bg-slate-100">&times;</button></div>`}
                         <div class="space-y-5 p-5 sm:p-7">
                             <header class="flex items-start gap-4">
-                                <span class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-3xl">${image && /^https?:|^data:/.test(String(image)) ? `<img src="${escapeHTML(image)}" alt="" class="h-full w-full object-cover">` : escapeHTML(image || (isGroup ? '👥' : '👤'))}</span>
+                                <span class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-3xl">${image && /^https?:|^data:/.test(String(image)) ? `<img src="${escapeHTML(image)}" alt="" class="h-full w-full object-cover" loading="lazy">` : escapeHTML(image || (isGroup ? '👥' : '👤'))}</span>
                                 <div class="min-w-0 flex-1">
                                     <h2 id="discover-detail-title" class="text-xl font-black text-slate-900">${escapeHTML(entity.name || '')}</h2>
                                     <p class="mt-1 text-xs font-medium text-slate-500">${escapeHTML(entity.handle || '')}</p>
@@ -20369,7 +20385,7 @@
                     <section role="dialog" aria-modal="true" aria-labelledby="organization-leadership-profile-title" class="relative z-10 w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-floating" onclick="event.stopPropagation()">
                         <button type="button" aria-label="${t('close')}" onclick="document.getElementById('modal-container').innerHTML = ''" class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                         ${leader.avatar
-                            ? `<img src="${escapeHTML(leader.avatar)}" alt="" class="mx-auto h-20 w-20 rounded-full object-cover">`
+                            ? `<img src="${escapeHTML(leader.avatar)}" alt="" class="mx-auto h-20 w-20 rounded-full object-cover" loading="lazy">`
                             : `<span class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary-50 text-2xl font-bold text-primary-700">${escapeHTML(leader.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase())}</span>`}
                         <h2 id="organization-leadership-profile-title" class="mt-4 flex items-center justify-center gap-1.5 text-center text-lg font-black text-slate-900">
                             ${escapeHTML(leader.name)} ${leader.verified ? '<span class="font-bold text-emerald-500" aria-label="Verified identity">✓</span>' : ''}
@@ -20694,7 +20710,7 @@
                                             <article class="flex flex-col justify-between rounded-xl border border-slate-200 p-4">
                                                 <div class="flex items-center gap-3">
                                                     ${leader.avatar
-                                                        ? `<img src="${escapeHTML(leader.avatar)}" alt="" class="h-12 w-12 shrink-0 rounded-full object-cover">`
+                                                        ? `<img src="${escapeHTML(leader.avatar)}" alt="" class="h-12 w-12 shrink-0 rounded-full object-cover" loading="lazy">`
                                                         : `<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-bold text-primary-700">${escapeHTML(leader.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase())}</span>`}
                                                     <div class="min-w-0">
                                                         <h3 class="flex items-center gap-1.5 truncate text-sm font-bold text-slate-900">
@@ -20722,7 +20738,7 @@
                                 ? `<div class="space-y-6">
                                     ${activeProjects.length ? `<div><h3 class="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">${currentLang === 'es' ? 'Activos' : 'Active'}</h3><div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">${activeProjects.map(project => `
                                         <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-subtle">
-                                            <img src="${escapeHTML(project.coverImage || '')}" alt="" class="h-40 w-full object-cover">
+                                            <img src="${escapeHTML(project.coverImage || '')}" alt="" class="h-40 w-full object-cover" loading="lazy">
                                             <div class="p-5">
                                                 <span class="text-[10px] font-bold uppercase tracking-wide text-primary-700">${escapeHTML(project.category || '')}</span>
                                                 <h3 class="mt-2 text-base font-bold text-slate-900">${escapeHTML(localizedProjectText(project, 'title'))}</h3>
@@ -20732,7 +20748,7 @@
                                         </article>`).join('')}</div></div>` : ''}
                                     ${completedProjects.length ? `<div><h3 class="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">${currentLang === 'es' ? 'Completados' : 'Completed'}</h3><div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">${completedProjects.map(project => `
                                         <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-subtle">
-                                            <img src="${escapeHTML(project.coverImage || '')}" alt="" class="h-40 w-full object-cover">
+                                            <img src="${escapeHTML(project.coverImage || '')}" alt="" class="h-40 w-full object-cover" loading="lazy">
                                             <div class="p-5">
                                                 <span class="text-[10px] font-bold uppercase tracking-wide text-emerald-700">${currentLang === 'es' ? 'Completado' : 'Completed'}</span>
                                                 <h3 class="mt-2 text-base font-bold text-slate-900">${escapeHTML(localizedProjectText(project, 'title'))}</h3>
@@ -20752,13 +20768,13 @@
                             <p class="py-6 text-sm text-slate-500">${t('ngo_reviews_empty')}</p>
                         </article>
                         <aside aria-labelledby="ngo-directory-community-title" class="overflow-hidden rounded-2xl border border-primary-200 bg-gradient-to-br from-primary-50 via-white to-emerald-50 shadow-card">
-                            ${communityGroup?.banner ? `<img src="${escapeHTML(communityGroup.banner)}" alt="" class="h-36 w-full object-cover">` : ''}
+                            ${communityGroup?.banner ? `<img src="${escapeHTML(communityGroup.banner)}" alt="" class="h-36 w-full object-cover" loading="lazy">` : ''}
                             <div class="p-5 sm:p-7">
                                 <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-700">${t('ngo_community_title')}</p>
                                 ${communityGroup ? `
                                     <div class="mt-4 flex items-center gap-3">
                                         <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white bg-white text-2xl shadow-sm">
-                                            ${communityGroup.avatar && /^https?:|^data:/.test(String(communityGroup.avatar)) ? `<img src="${escapeHTML(communityGroup.avatar)}" alt="" class="h-full w-full object-cover">` : escapeHTML(communityGroup.avatar || '👥')}
+                                            ${communityGroup.avatar && /^https?:|^data:/.test(String(communityGroup.avatar)) ? `<img src="${escapeHTML(communityGroup.avatar)}" alt="" class="h-full w-full object-cover" loading="lazy">` : escapeHTML(communityGroup.avatar || '👥')}
                                         </span>
                                         <div class="min-w-0">
                                             <h2 id="ngo-directory-community-title" class="truncate text-lg font-black text-slate-900">${escapeHTML(communityGroup.name)}</h2>
@@ -20805,7 +20821,7 @@
                         
                         <!-- 1. COVER IMAGE BANNER -->
                         <div class="relative h-72 sm:h-96 w-full bg-slate-900 overflow-hidden">
-                            <img src="${ngo.coverImage}" class="w-full h-full object-cover">
+                            <img src="${ngo.coverImage}" class="w-full h-full object-cover" loading="lazy">
                             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"></div>
                             
                         </div>
@@ -20822,7 +20838,7 @@
                                             <span class="text-sm font-black tracking-wider">CW</span>
                                         </div>
                                     ` : `
-                                        <img src="${escapeHTML(ngo.logoUrl)}" alt="${escapeHTML(ngo.name)} logo" class="h-full w-full object-cover">
+                                        <img src="${escapeHTML(ngo.logoUrl)}" alt="${escapeHTML(ngo.name)} logo" class="h-full w-full object-cover" loading="lazy">
                                     `}
                                 </div>
 
@@ -21070,7 +21086,7 @@
                 <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-subtle">
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex min-w-0 items-center gap-3">
-                            <img src="${escapeHTML(review.avatar || '')}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover">
+                            <img src="${escapeHTML(review.avatar || '')}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover" loading="lazy">
                             <div class="min-w-0">
                                 <span class="block truncate text-xs font-bold text-slate-900">${escapeHTML(review.author || '')}</span>
                                 <span class="block truncate text-[10px] text-slate-400">${escapeHTML(review.role || '')}</span>
@@ -21644,7 +21660,7 @@
                 <div class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm" onclick="closeModal()">
                     <div id="project-details-modal" role="dialog" aria-modal="true" aria-labelledby="project-detail-title" tabindex="-1" class="relative z-10 max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-floating animate-modal-in" onclick="event.stopPropagation()">
                         <div class="relative h-48 bg-slate-100 sm:h-64">
-                            <img src="${escapeHTML(project.coverImage)}" alt="${escapeHTML(projectTitle)}" class="h-full w-full object-cover">
+                            <img src="${escapeHTML(project.coverImage)}" alt="${escapeHTML(projectTitle)}" class="h-full w-full object-cover" loading="lazy">
                             <button id="project-details-close" type="button" onclick="closeModal()" aria-label="${t('close')}" title="${t('close')}" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/75 text-xl font-bold text-white transition-colors hover:bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                             </button>
@@ -21726,7 +21742,7 @@
                                     </div>
                                 ` : `
                                     <div class="mt-4 flex flex-col gap-4 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-center">
-                                        <img src="${escapeHTML(project.coverImage)}" alt="Imagen del proyecto ${escapeHTML(projectTitle)}" class="h-36 w-full rounded-lg object-cover sm:w-52">
+                                        <img src="${escapeHTML(project.coverImage)}" alt="Imagen del proyecto ${escapeHTML(projectTitle)}" class="h-36 w-full rounded-lg object-cover sm:w-52" loading="lazy">
                                         <p class="text-xs leading-relaxed text-slate-600">${t('project_field_log_empty')}</p>
                                     </div>
                                 `}
@@ -21803,7 +21819,7 @@
                                 const applied = state.projectVolunteers.some(item => item.projectId === projectId && item.role === role.id);
                                 return `
                                 <button type="button" onclick="openVolunteerApplication('${escapeHTML(projectId)}', '${escapeHTML(role.id)}')" ${applied ? 'disabled' : ''} class="overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-subtle transition hover:border-violet-300 hover:shadow-card disabled:cursor-default">
-                                    <img src="${escapeHTML(role.image || 'assets/logo.png')}" alt="${role.image ? escapeHTML(title) : 'Zuliov'}" class="h-40 w-full rounded-lg object-cover">
+                                    <img src="${escapeHTML(role.image || 'assets/logo.png')}" alt="${role.image ? escapeHTML(title) : 'Zuliov'}" class="h-40 w-full rounded-lg object-cover" loading="lazy">
                                     <span class="block p-4">
                                         <span class="block text-sm font-black text-slate-900">${escapeHTML(title)}</span>
                                         <span class="mt-2 block text-xs leading-relaxed text-slate-600">${escapeHTML(description)}</span>
@@ -21829,7 +21845,7 @@
                 <div class="sm:col-span-3">
                     <button type="button" onclick="openVolunteerRolesModal('${escapeHTML(projectId)}')" class="mb-4 text-xs font-bold text-violet-700"><i class="fa-solid fa-arrow-left mr-1"></i>${t('project_volunteer_view_roles')}</button>
                     <div class="grid gap-5 rounded-2xl border border-slate-200 p-4 sm:grid-cols-[180px_1fr]">
-                        <img src="${escapeHTML(role.image || 'assets/logo.png')}" alt="${role.image ? escapeHTML(title) : 'Zuliov'}" class="h-40 w-full rounded-lg object-cover">
+                        <img src="${escapeHTML(role.image || 'assets/logo.png')}" alt="${role.image ? escapeHTML(title) : 'Zuliov'}" class="h-40 w-full rounded-lg object-cover" loading="lazy">
                         <div>
                             <h3 class="text-lg font-black text-slate-900">${escapeHTML(title)}</h3>
                             <p class="mt-1 text-xs leading-relaxed text-slate-600">${escapeHTML(currentLang === 'es' ? (role.descriptionEs || role.description) : role.description)}</p>
@@ -22056,7 +22072,7 @@
                     </button>
                     <article class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card">
                         <div class="relative h-48 bg-slate-900 sm:h-64">
-                            <img src="${escapeHTML(leader.coverImage)}" alt="${escapeHTML(leader.name)}" class="h-full w-full object-cover">
+                            <img src="${escapeHTML(leader.coverImage)}" alt="${escapeHTML(leader.name)}" class="h-full w-full object-cover" loading="lazy">
                             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 to-transparent"></div>
                         </div>
                         <div class="space-y-8 px-6 pb-8 sm:px-10">
@@ -22932,7 +22948,7 @@
                 <div class="mb-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
                     <span class="shrink-0">${t('home_feed_posted_in')}</span>
                     <button type="button" onclick="openGroup('${escapeHTML(group.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(group, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                        <img src="${escapeHTML(group.avatar || group.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover">
+                        <img src="${escapeHTML(group.avatar || group.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover" loading="lazy">
                         <span class="truncate">${escapeHTML(groupText(group, 'name'))}</span>
                     </button>
                 </div>` : '';
@@ -22941,7 +22957,7 @@
                     ${repostedPost.image ? `<img src="${escapeHTML(repostedPost.image)}" alt="" data-lightbox-images="${escapeHTML(JSON.stringify([repostedPost.image]))}" data-lightbox-index="0" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="max-h-80 w-full cursor-zoom-in rounded-xl object-contain">` : ''}
                     <div class="p-3 sm:p-4">
                         <div class="flex min-w-0 items-center gap-2">
-                            ${repostedPost.avatar ? `<img src="${escapeHTML(repostedPost.avatar)}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover">` : ''}
+                            ${repostedPost.avatar ? `<img src="${escapeHTML(repostedPost.avatar)}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy">` : ''}
                             <span class="truncate text-xs font-bold text-slate-800 dark:text-slate-100">${escapeHTML(repostedPost.author)}</span>
                             <span class="truncate text-[11px] text-slate-500">${escapeHTML(repostedPost.handle || '')}</span>
                             <span class="text-slate-400" aria-hidden="true">·</span>
@@ -23128,7 +23144,7 @@
             return `
                 <article class="border-t border-slate-100 py-2.5 dark:border-slate-700">
                     <div class="flex items-start gap-2">
-                        <img src="${escapeHTML(comment.avatar || state.currentUser.avatar || '')}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover">
+                        <img src="${escapeHTML(comment.avatar || state.currentUser.avatar || '')}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy">
                         <div class="min-w-0 flex-1">
                             <p class="text-xs leading-relaxed text-slate-700 dark:text-slate-300"><span class="mr-1 font-bold text-slate-900 dark:text-slate-100">${escapeHTML(comment.author || state.currentUser.name)}</span></p>
                             ${renderCommunityTranslation(`profile-comment-${postId}-${comment.id || index}`, comment.text, 'whitespace-pre-wrap text-xs leading-relaxed text-slate-700 dark:text-slate-300')}
@@ -23472,7 +23488,7 @@
                     <button type="button" onclick="closeModal()" aria-label="${t('close')}" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm"></button>
                     <article class="relative z-10 my-auto max-h-[94vh] w-full max-w-6xl overflow-y-auto rounded-3xl border border-slate-200 bg-white text-left shadow-floating">
                         <header class="relative">
-                            <img src="${escapeHTML(project.coverImage)}" alt="${escapeHTML(projectTitle)}" class="h-64 w-full object-cover sm:h-96">
+                            <img src="${escapeHTML(project.coverImage)}" alt="${escapeHTML(projectTitle)}" class="h-64 w-full object-cover sm:h-96" loading="lazy">
                             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/15 to-transparent"></div>
                             <button type="button" onclick="closeModal()" aria-label="${t('close')}" title="${t('close')}" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/75 text-xl text-white transition hover:bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                                 &times;
@@ -23584,7 +23600,7 @@
         function renderExpandedProjectComment(projectId, comment) {
             return `
                 <article class="flex gap-3 rounded-xl bg-slate-50 p-4">
-                    <img src="${escapeHTML(comment.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100')}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover">
+                    <img src="${escapeHTML(comment.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100')}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-baseline gap-x-2">
                             <h4 class="text-xs font-bold text-slate-900">${escapeHTML(comment.author || '')}</h4>
@@ -23820,7 +23836,7 @@
                                 ${eligibleRepostGroups.map(group => `
                                     <label for="browse-repost-group-${escapeHTML(group.id)}" class="flex cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors hover:bg-slate-50">
                                         <input id="browse-repost-group-${escapeHTML(group.id)}" type="checkbox" value="${escapeHTML(group.id)}" data-browse-repost-group onchange="updateBrowseRepostSelection()" class="h-4 w-4 shrink-0 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
-                                        <img src="${escapeHTML(group.avatar || group.banner || '')}" alt="" class="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover">
+                                        <img src="${escapeHTML(group.avatar || group.banner || '')}" alt="" class="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover" loading="lazy">
                                         <span class="min-w-0">
                                             <span class="block truncate text-xs font-semibold text-slate-800">${escapeHTML(groupText(group, 'name'))}</span>
                                             <span class="mt-0.5 block truncate font-mono text-[10px] text-slate-500">${escapeHTML(group.handle || '')}</span>
@@ -24168,7 +24184,7 @@
                 return `
                 <aside id="${panelId}" aria-labelledby="${titleId}" onclick="event.stopPropagation()" class="${className} w-full min-w-0 self-start overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
                     <div class="${includeImage ? 'relative' : 'flex justify-end px-4 pt-4'}">
-                        ${includeImage ? `<img src="${escapeHTML(selectedProject.coverImage)}" alt="${escapeHTML(localizedProjectText(selectedProject, 'title'))}" class="h-48 w-full object-cover">` : ''}
+                        ${includeImage ? `<img src="${escapeHTML(selectedProject.coverImage)}" alt="${escapeHTML(localizedProjectText(selectedProject, 'title'))}" class="h-48 w-full object-cover" loading="lazy">` : ''}
                         <button type="button" onclick="clearBrowseProjectSelection()" aria-label="Close project details" title="Close project details" class="${includeImage ? 'absolute right-3 top-3' : ''} flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/70 text-lg font-bold text-white transition-colors hover:bg-slate-950">
                             &times;
                         </button>
