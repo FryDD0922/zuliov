@@ -958,9 +958,12 @@
                 home_feed_multi_post_success: "Publicación compartida en {count} grupos.",
                 home_feed_media_preview: "Vista previa de la imagen",
                 home_feed_media_type_error: "Selecciona un archivo de imagen o video.",
-                home_feed_media_limit_error: "Máximo 4 imágenes permitidas por publicación.",
+                home_feed_media_limit_error: "Máximo 6 imágenes permitidas por publicación.",
                 home_feed_media_mix_error: "Los videos no se pueden combinar con fotos en una publicación.",
                 home_feed_video_limit_error: "Solo se permite un video por publicación.",
+                home_feed_media_more: "más",
+                home_feed_media_more_one: "Ver {count} foto más",
+                home_feed_media_more_many: "Ver {count} fotos más",
                 home_feed_action_error: "No se pudo completar la acción. Inténtalo de nuevo.",
                 home_feed_delete_post: "Eliminar",
                 home_feed_delete_post_confirm: "¿Seguro que quieres eliminar esta publicación?",
@@ -2177,9 +2180,12 @@
                 home_feed_multi_post_success: "Post shared with {count} groups.",
                 home_feed_media_preview: "Image preview",
                 home_feed_media_type_error: "Select an image or video file.",
-                home_feed_media_limit_error: "Maximum of 4 images allowed per post.",
+                home_feed_media_limit_error: "Maximum of 6 images allowed per post.",
                 home_feed_media_mix_error: "Videos cannot be combined with photos in one post.",
                 home_feed_video_limit_error: "Only one video is allowed per post.",
+                home_feed_media_more: "more",
+                home_feed_media_more_one: "View {count} more photo",
+                home_feed_media_more_many: "View {count} more photos",
                 home_feed_action_error: "The action could not be completed. Please try again.",
                 home_feed_delete_post: "Delete",
                 home_feed_delete_post_confirm: "Are you sure you want to delete this post?",
@@ -4108,7 +4114,7 @@
             ]
         };
 
-        const MAX_POST_IMAGES = 4;
+        const MAX_POST_IMAGES = 6;
         const GIF_API_KEY = '3fdq18CGgupd8PvKhgMqYQGNct4sUpS6';
 
         // Global State
@@ -7506,9 +7512,9 @@
                         onclick="selectOrganizationProposalCountry('${country.code}')"
                         class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-slate-800 hover:bg-slate-100 ${index === organizationProposalCountryActiveIndex ? 'bg-slate-100' : ''}">
                         ${country.code === 'global'
-                            ? '<i aria-hidden="true" class="fa-solid fa-globe w-7 shrink-0 text-center text-slate-400"></i>'
+                            ? '<i aria-hidden="true" class="fa-solid fa-people-group w-7 shrink-0 text-center text-primary-600"></i>'
                             : countryFlagMarkup(country.code, 'h-5 w-7 shrink-0')}
-                        <span>${escapeHTML(getOrganizationProposalCountryName(country))}</span>
+                        <span>${escapeHTML(country.code === 'global' ? t('group_country_default') : getOrganizationProposalCountryName(country))}</span>
                     </button>
                 `).join('')
                 : `<p class="px-3 py-2 text-sm text-slate-500">${currentLang === 'es' ? 'No hay países que coincidan.' : 'No matching countries.'}</p>`;
@@ -7552,7 +7558,7 @@
             if (!country || !input || !flag) return;
             input.value = getOrganizationProposalCountryName(country);
             flag.innerHTML = country.code === organizationProposalGlobalCountry.code
-                ? '<i class="fa-solid fa-globe text-slate-400"></i>'
+                ? '<i class="fa-solid fa-people-group text-primary-600"></i>'
                 : countryFlagImageMarkup(country.code);
             flag.classList.remove('hidden');
             closeOrganizationProposalCountryOptions();
@@ -8878,7 +8884,7 @@
                                 <div>
                                     <label for="organization-proposal-country" class="mb-1.5 block text-xs font-semibold text-slate-700">${t('org_proposal_country')} <span aria-hidden="true" class="text-rose-600">*</span></label>
                                     <div class="relative" onfocusout="if (!this.contains(event.relatedTarget)) closeOrganizationProposalCountryOptions()">
-                                        <span id="organization-proposal-country-flag" aria-hidden="true" class="absolute left-3 top-1/2 z-10 -translate-y-1/2 ${selectedCountry ? '' : 'hidden'}">${selectedCountry ? selectedCountry.code === organizationProposalGlobalCountry.code ? '<i class="fa-solid fa-globe text-slate-400"></i>' : countryFlagImageMarkup(selectedCountry.code) : ''}</span>
+                                        <span id="organization-proposal-country-flag" aria-hidden="true" class="absolute left-3 top-1/2 z-10 -translate-y-1/2 ${selectedCountry ? '' : 'hidden'}">${selectedCountry ? selectedCountry.code === organizationProposalGlobalCountry.code ? '<i class="fa-solid fa-people-group text-primary-600"></i>' : countryFlagImageMarkup(selectedCountry.code) : ''}</span>
                                         <input id="organization-proposal-country" name="country" type="text" required aria-required="true" readonly value="${escapeHTML(country)}" placeholder="${t('org_proposal_country_placeholder')}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="organization-proposal-country-options" onclick="openOrganizationProposalCountryOptions()" onkeydown="if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') { event.preventDefault(); openOrganizationProposalCountryOptions(); }" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pl-11 text-sm text-slate-900 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
                                         <div id="organization-proposal-country-popup" class="absolute left-0 right-0 top-full z-30 mt-1 hidden overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
                                             <input id="organization-proposal-country-search" type="search" autocomplete="off" aria-label="${currentLang === 'es' ? 'Buscar país' : 'Search country'}" placeholder="${currentLang === 'es' ? 'Escribe para buscar...' : 'Type to search...'}" oninput="organizationProposalCountryActiveIndex = -1; renderOrganizationProposalCountryOptions(this.value)" onkeydown="handleOrganizationProposalCountrySearch(event)" class="w-full border-b border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-primary-400">
@@ -9306,8 +9312,13 @@
                 const registration = String(formData.get('registration') || '').trim();
                 const country = String(formData.get('country') || '').trim();
                 const handle = normalizeGroupHandle(rawHandle);
-                if (!name || !findOrganizationProposalCountry(country) || !mission || !['ngo', 'movement'].includes(type) || (type === 'ngo' && !registration)) {
+                const countryObj = findOrganizationProposalCountry(country);
+                if (!name || !countryObj || !mission || !['ngo', 'movement'].includes(type) || (type === 'ngo' && !registration)) {
                     if (submitButton) submitButton.disabled = false;
+                    if (!countryObj) {
+                        showToast(t('org_proposal_country_required'), 'info');
+                        return;
+                    }
                     showToast(t('org_proposal_error'), 'info');
                     return;
                 }
@@ -14577,8 +14588,6 @@
                 : entry.type === 'supabase'
                     ? renderHomeFeedPost(entry.group, entry.post)
                     : renderProfileActivityPost(entry.profilePost);
-            const featuredFeedPosts = feedPosts.slice(0, 2);
-            const remainingFeedPosts = feedPosts.slice(2);
             const emptyFeedMessage = selectedCommunityCategory
                 ? (categoryGroups.length ? t('home_feed_no_category_posts') : t('home_feed_category_empty'))
                 : (state.homeFeedTab === 'following' ? t('home_feed_following_empty') : t('home_feed_empty'));
@@ -14680,14 +14689,14 @@
                         ` : ''}
                     ` : ''}
                     <div role="tablist" aria-label="${t('home_feed_title')}" class="grid grid-cols-2 border-b border-slate-200">
-                        <button type="button" id="home-feed-tab-for-you" role="tab" aria-selected="${state.homeFeedTab === 'for-you'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedTab === 'for-you' ? '0' : '-1'}" onkeydown="handleHomeFeedTabKeydown(event)" onclick="setHomeFeedTab('for-you')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.homeFeedTab === 'for-you' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('home_feed_for_you')}</button>
-                        <button type="button" id="home-feed-tab-following" role="tab" aria-selected="${state.homeFeedTab === 'following'}" aria-controls="home-feed-panel home-feed-more-panel" tabindex="${state.homeFeedTab === 'following' ? '0' : '-1'}" onkeydown="handleHomeFeedTabKeydown(event)" onclick="setHomeFeedTab('following')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.homeFeedTab === 'following' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('home_feed_following')}</button>
+                        <button type="button" id="home-feed-tab-for-you" role="tab" aria-selected="${state.homeFeedTab === 'for-you'}" aria-controls="home-feed-panel" tabindex="${state.homeFeedTab === 'for-you' ? '0' : '-1'}" onkeydown="handleHomeFeedTabKeydown(event)" onclick="setHomeFeedTab('for-you')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.homeFeedTab === 'for-you' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('home_feed_for_you')}</button>
+                        <button type="button" id="home-feed-tab-following" role="tab" aria-selected="${state.homeFeedTab === 'following'}" aria-controls="home-feed-panel" tabindex="${state.homeFeedTab === 'following' ? '0' : '-1'}" onkeydown="handleHomeFeedTabKeydown(event)" onclick="setHomeFeedTab('following')" class="border-b-2 px-4 py-3 text-sm font-bold transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 ${state.homeFeedTab === 'following' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-800'}">${t('home_feed_following')}</button>
                     </div>
                     <form onsubmit="publishHomeFeedPost(event)" novalidate class="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle sm:p-5">
                         ${renderHomeFeedDestinationPicker()}
                         ${state.homeFeedDestinationError ? `<p role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">${t('home_feed_group_required')}</p>` : ''}
                         <label class="sr-only" for="home-feed-create-text">${t('home_feed_create_placeholder')}</label>
-                        <textarea id="home-feed-create-text" name="text" required maxlength="500" rows="3" oninput="updateHomeFeedPostCharacterCount(this)" placeholder="${escapeHTML(t('home_feed_create_placeholder'))}" class="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100">${escapeHTML(state.homeFeedDraft.slice(0, 500))}</textarea>
+                        <textarea id="home-feed-create-text" name="text" maxlength="500" rows="3" oninput="updateHomeFeedPostCharacterCount(this)" placeholder="${escapeHTML(t('home_feed_create_placeholder'))}" class="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100">${escapeHTML(state.homeFeedDraft.slice(0, 500))}</textarea>
                         <p id="home-feed-create-character-count" aria-live="polite" class="mt-1 text-right text-xs ${state.homeFeedDraft.length >= 500 ? 'text-red-600' : state.homeFeedDraft.length >= 450 ? 'text-amber-600' : 'text-slate-500'}">${Math.min(state.homeFeedDraft.length, 500)} / 500</p>
                         <div id="home-feed-image-preview" class="${state.homeFeedMedia.length ? 'mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3' : ''}">
                             ${state.homeFeedMedia.map((media, index) => `
@@ -14722,11 +14731,6 @@
                             </button>
                         </div>
                     </form>
-                    <div id="home-feed-panel" role="tabpanel" aria-labelledby="home-feed-tab-${state.homeFeedTab}" class="space-y-4">
-                        ${feedPosts.length
-                            ? `<div class="space-y-4" role="feed" aria-label="${t('home_feed_title')}">${featuredFeedPosts.map(renderFeedPost).join('')}</div>`
-                            : `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">${emptyFeedMessage}</p>`}
-                    </div>
                     </main>
                     <aside aria-label="${t('home_feed_suggestions')}" class="hidden space-y-6 lg:col-span-3 lg:block">
                         <section aria-labelledby="home-feed-events-title" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle">
@@ -14765,8 +14769,10 @@
                             </button>
                         </section>
                     </aside>
-                    <div id="home-feed-more-panel" role="tabpanel" aria-labelledby="home-feed-tab-${state.homeFeedTab}" class="grid grid-cols-1 items-start gap-6 lg:col-span-12 lg:grid-cols-2">
-                        ${remainingFeedPosts.map(renderFeedPost).join('')}
+                    <div id="home-feed-panel" role="tabpanel" aria-labelledby="home-feed-tab-${state.homeFeedTab}" class="grid grid-cols-1 items-start gap-6 lg:col-span-12 lg:grid-cols-2">
+                        ${feedPosts.length
+                            ? feedPosts.map(renderFeedPost).join('')
+                            : `<p class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 lg:col-span-2">${emptyFeedMessage}</p>`}
                     </div>
                 </section>
             `;
@@ -15000,7 +15006,7 @@
                 return;
             }
             if (rejectProfanity(text)) return;
-            if (!text) {
+            if (!text && state.homeFeedMedia.length === 0) {
                 showToast(t('group_post_empty_error'), 'info');
                 return;
             }
@@ -15874,6 +15880,16 @@
             if (imageUrls.length === 2) {
                 return `<div class="mt-4 grid grid-cols-2 gap-1.5 overflow-hidden rounded-xl">
                     ${imageUrls.map((url, index) => renderImage(url, index, 'aspect-square min-w-0 w-full object-cover')).join('')}
+                </div>`;
+            }
+            if (imageUrls.length > 4) {
+                const hiddenCount = imageUrls.length - 4;
+                const moreLabel = t(hiddenCount === 1 ? 'home_feed_media_more_one' : 'home_feed_media_more_many').replace('{count}', String(hiddenCount));
+                return `<div class="relative mt-4 overflow-hidden rounded-xl">
+                    <div class="grid aspect-square grid-cols-2 gap-1.5">
+                        ${imageUrls.slice(0, 4).map((url, index) => renderImage(url, index, 'aspect-square min-w-0 w-full object-cover')).join('')}
+                    </div>
+                    <button type="button" aria-label="${escapeHTML(moreLabel)}" data-lightbox-images="${escapeHTML(JSON.stringify(imageUrls))}" data-lightbox-index="4" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 rounded-full bg-slate-950/70 px-3 py-1.5 text-xs font-bold text-white shadow-md backdrop-blur transition-colors hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">+${hiddenCount} ${escapeHTML(t('home_feed_media_more'))}</button>
                 </div>`;
             }
             return `<div class="mt-4 grid aspect-square grid-cols-2 gap-1.5 overflow-hidden rounded-xl">
