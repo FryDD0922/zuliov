@@ -213,6 +213,7 @@ create table if not exists public.organizations (
     cover_url text,
     verification_status text not null default 'pending'
         check (verification_status in ('pending', 'verified', 'rejected')),
+    official_group_id uuid references public.groups (id) on delete set null,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
     constraint organizations_mission_length check (char_length(mission) <= 300)
@@ -234,12 +235,15 @@ alter table public.organizations
     add column if not exists cover_url text,
     add column if not exists verification_status text not null default 'pending',
     add column if not exists created_at timestamptz not null default now(),
-    add column if not exists updated_at timestamptz not null default now();
+    add column if not exists updated_at timestamptz not null default now(),
+    add column if not exists official_group_id uuid references public.groups (id) on delete set null;
 
 create unique index if not exists organizations_handle_unique_idx
     on public.organizations (lower(handle));
 create index if not exists organizations_creator_id_idx
     on public.organizations (creator_id);
+create index if not exists organizations_official_group_id_idx
+    on public.organizations (official_group_id);
 
 create table if not exists public.groups (
     id uuid primary key default gen_random_uuid(),
@@ -257,6 +261,7 @@ create table if not exists public.groups (
     avatar_url text,
     cover_url text,
     channels jsonb not null default '{}'::jsonb,
+    is_official boolean not null default false,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
     constraint groups_description_length check (char_length(description) <= 300)
@@ -278,7 +283,8 @@ alter table public.groups
     add column if not exists cover_url text,
     add column if not exists channels jsonb not null default '{}'::jsonb,
     add column if not exists created_at timestamptz not null default now(),
-    add column if not exists updated_at timestamptz not null default now();
+    add column if not exists updated_at timestamptz not null default now(),
+    add column if not exists is_official boolean not null default false;
 
 create unique index if not exists groups_handle_unique_idx
     on public.groups (lower(handle));
@@ -286,6 +292,10 @@ create index if not exists groups_creator_id_idx
     on public.groups (creator_id);
 create index if not exists groups_organization_id_idx
     on public.groups (organization_id);
+-- Partial unique index: only one official group per organization
+create unique index if not exists groups_one_official_per_org_idx
+    on public.groups (organization_id)
+    where is_official = true;
 
 create table if not exists public.group_members (
     group_id uuid not null references public.groups (id) on delete cascade,

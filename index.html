@@ -1533,6 +1533,11 @@
                 group_settings_save: "Guardar cambios",
                 group_settings_saved: "Cambios del grupo guardados.",
                 group_settings_save_error: "No se pudieron guardar los cambios del grupo. Comprueba tus permisos e inténtalo de nuevo.",
+                group_official_link_label: "Vincular como grupo oficial de:",
+                group_official_link_none: "Ninguno",
+                group_official_link_help: "Selecciona una organización para marcar este grupo como su comunidad oficial. Solo puede haber un grupo oficial por organización.",
+                group_official_link_no_orgs: "No tienes organizaciones creadas o administradas para vincular.",
+                group_official_link_current: "Grupo oficial actual",
                 group_edit_info_photos: "Editar descripción y fotos",
                 group_private: "Privado",
                 group_request_join: "Solicitar unirse",
@@ -2755,6 +2760,11 @@
                 group_settings_save: "Save changes",
                 group_settings_saved: "Group changes saved.",
                 group_settings_save_error: "Group changes could not be saved. Check your permissions and try again.",
+                group_official_link_label: "Link as official group of:",
+                group_official_link_none: "None",
+                group_official_link_help: "Select an organization to mark this group as its official community. Only one official group per organization is allowed.",
+                group_official_link_no_orgs: "You don't have any created or managed organizations to link.",
+                group_official_link_current: "Current official group",
                 group_edit_info_photos: "Edit Info & Photos",
                 group_private: "Private",
                 group_request_join: "Request to Join",
@@ -14989,108 +14999,111 @@
 
         async function publishHomeFeedPost(event) {
             event.preventDefault();
-            const form = event.currentTarget;
-            const destinations = getSelectedHomeFeedDestinations();
-            if (!destinations.length) {
-                state.homeFeedDestinationError = true;
-                renderApp();
-                showToast(t('home_feed_group_required'), 'info');
-                return;
-            }
-            const formData = new FormData(form);
-            const rawText = String(formData.get('text') || '');
-            const text = rawText.trim();
-            if (rawText.length > 500) {
-                showToast(t('home_feed_post_character_limit_error'), 'info');
-                form.querySelector('#home-feed-create-text')?.focus();
-                return;
-            }
-            if (rejectProfanity(text)) return;
-            if (!text && state.homeFeedMedia.length === 0) {
-                showToast(t('group_post_empty_error'), 'info');
-                return;
-            }
-            const postMedia = [...state.homeFeedMedia];
-            const pastedGifUrls = extractHomeFeedGifUrls(text)
-                .filter(url => !postMedia.some(media => media.url === url));
-            if (postMedia.some(isHomeFeedVideo) && pastedGifUrls.length) {
-                showToast(t('home_feed_media_mix_error'), 'info');
-                return;
-            }
-            postMedia.push(...pastedGifUrls.map(url => ({ file: null, type: 'image/gif', url, remote: true })));
-            if (postMedia.length > MAX_POST_IMAGES && !postMedia.some(isHomeFeedVideo)) {
-                showToast(t('home_feed_media_limit_error'), 'info');
-                return;
-            }
-            let authenticatedUser = null;
+            if (state.homeFeedPublishing) return;
+            state.homeFeedPublishing = true;
             try {
-                const { data: { user }, error } = await window.supabaseClient.auth.getUser();
-                if (error) throw error;
-                authenticatedUser = user;
-                if (user && !state.supabaseFeedLoaded) {
-                    await loadSupabaseHomeFeed();
-                    if (!state.supabaseFeedLoaded) throw new Error('The Community Feed could not be loaded.');
+                const form = event.currentTarget;
+                const destinations = getSelectedHomeFeedDestinations();
+                if (!destinations.length) {
+                    state.homeFeedDestinationError = true;
+                    renderApp();
+                    showToast(t('home_feed_group_required'), 'info');
+                    return;
                 }
-            } catch (error) {
-                console.error('Unable to verify the Community Feed session.', error);
-                showToast(t('home_feed_action_error'), 'info');
-                return;
-            }
-            if (authenticatedUser && !state.supabaseFeedLoaded) {
-                showToast(t('home_feed_action_error'), 'info');
-                return;
-            }
-            if (state.supabaseFeedLoaded) {
-                const submitButton = form.querySelector('button[type="submit"]');
-                if (submitButton) submitButton.disabled = true;
+                const formData = new FormData(form);
+                const rawText = String(formData.get('text') || '');
+                const text = rawText.trim();
+                if (rawText.length > 500) {
+                    showToast(t('home_feed_post_character_limit_error'), 'info');
+                    form.querySelector('#home-feed-create-text')?.focus();
+                    return;
+                }
+                if (rejectProfanity(text)) return;
+                if (!text && state.homeFeedMedia.length === 0) {
+                    showToast(t('group_post_empty_error'), 'info');
+                    return;
+                }
+                const postMedia = [...state.homeFeedMedia];
+                const pastedGifUrls = extractHomeFeedGifUrls(text)
+                    .filter(url => !postMedia.some(media => media.url === url));
+                if (postMedia.some(isHomeFeedVideo) && pastedGifUrls.length) {
+                    showToast(t('home_feed_media_mix_error'), 'info');
+                    return;
+                }
+                postMedia.push(...pastedGifUrls.map(url => ({ file: null, type: 'image/gif', url, remote: true })));
+                if (postMedia.length > MAX_POST_IMAGES && !postMedia.some(isHomeFeedVideo)) {
+                    showToast(t('home_feed_media_limit_error'), 'info');
+                    return;
+                }
+                let authenticatedUser = null;
                 try {
-                    const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
-                    if (userError) throw userError;
-                    if (!user || user.id !== state.currentUser.id) {
-                        throw new Error('You must be signed in to publish to the Community Feed.');
+                    const { data: { user }, error } = await window.supabaseClient.auth.getUser();
+                    if (error) throw error;
+                    authenticatedUser = user;
+                    if (user && !state.supabaseFeedLoaded) {
+                        await loadSupabaseHomeFeed();
+                        if (!state.supabaseFeedLoaded) throw new Error('The Community Feed could not be loaded.');
                     }
-                    const mediaUrls = [];
-                    let mediaType = null;
-                    for (const media of postMedia) {
-                        if (media.remote) {
-                            mediaUrls.push(media.url);
-                            mediaType = 'image';
-                            continue;
+                } catch (error) {
+                    console.error('Unable to verify the Community Feed session.', error);
+                    showToast(t('home_feed_action_error'), 'info');
+                    return;
+                }
+                if (authenticatedUser && !state.supabaseFeedLoaded) {
+                    showToast(t('home_feed_action_error'), 'info');
+                    return;
+                }
+                if (state.supabaseFeedLoaded) {
+                    const submitButton = form.querySelector('button[type="submit"]');
+                    if (submitButton) submitButton.disabled = true;
+                    try {
+                        const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
+                        if (userError) throw userError;
+                        if (!user || user.id !== state.currentUser.id) {
+                            throw new Error('You must be signed in to publish to the Community Feed.');
                         }
-                        const { file } = media;
-                        const fileType = homeFeedMediaType(media);
-                        if (!fileType.startsWith('image/') && !fileType.startsWith('video/')) {
-                            throw new TypeError('Only image and video files can be attached to a post.');
+                        const mediaUrls = [];
+                        let mediaType = null;
+                        for (const media of postMedia) {
+                            if (media.remote) {
+                                mediaUrls.push(media.url);
+                                mediaType = 'image';
+                                continue;
+                            }
+                            const { file } = media;
+                            const fileType = homeFeedMediaType(media);
+                            if (!fileType.startsWith('image/') && !fileType.startsWith('video/')) {
+                                throw new TypeError('Only image and video files can be attached to a post.');
+                            }
+                            const safeName = file.name.split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g, '_');
+                            if (!safeName) throw new Error('The media filename is invalid.');
+                            const path = `${user.id}/posts/${Date.now()}_${mediaUrls.length}_${safeName}`;
+                            const { data, error } = await window.supabaseClient.storage
+                                .from('user-uploads')
+                                .upload(path, file, { upsert: false, contentType: fileType });
+                            if (error) throw error;
+                            const { data: publicUrlData } = window.supabaseClient.storage
+                                .from('user-uploads')
+                                .getPublicUrl(data.path);
+                            if (!publicUrlData?.publicUrl) {
+                                throw new Error('Supabase did not return a public URL for the uploaded post media.');
+                            }
+                            mediaUrls.push(publicUrlData.publicUrl);
+                            mediaType = fileType.startsWith('video/') ? 'video' : 'image';
                         }
-                        const safeName = file.name.split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g, '_');
-                        if (!safeName) throw new Error('The media filename is invalid.');
-                        const path = `${user.id}/posts/${Date.now()}_${mediaUrls.length}_${safeName}`;
-                        const { data, error } = await window.supabaseClient.storage
-                            .from('user-uploads')
-                            .upload(path, file, { upsert: false, contentType: fileType });
-                        if (error) throw error;
-                        const { data: publicUrlData } = window.supabaseClient.storage
-                            .from('user-uploads')
-                            .getPublicUrl(data.path);
-                        if (!publicUrlData?.publicUrl) {
-                            throw new Error('Supabase did not return a public URL for the uploaded post media.');
-                        }
-                        mediaUrls.push(publicUrlData.publicUrl);
-                        mediaType = fileType.startsWith('video/') ? 'video' : 'image';
-                    }
-                    const mediaUrl = mediaUrls.length > 1
-                        ? `gallery:${JSON.stringify(mediaUrls)}`
-                        : mediaUrls[0] || null;
-                    const { data: createdPosts, error: insertError } = await window.supabaseClient
-                        .from('posts')
-                        .insert(destinations.map(destination => ({
-                            author_id: user.id,
-                            group_id: destination.id,
-                            content: text,
-                            media_url: mediaUrl,
-                            media_type: mediaType
-                        })))
-                        .select('id, author_id, group_id, content, media_url, media_type, created_at');
+                        const mediaUrl = mediaUrls.length > 1
+                            ? `gallery:${JSON.stringify(mediaUrls)}`
+                            : mediaUrls[0] || null;
+                        const { data: createdPosts, error: insertError } = await window.supabaseClient
+                            .from('posts')
+                            .insert(destinations.map(destination => ({
+                                author_id: user.id,
+                                group_id: destination.id,
+                                content: text,
+                                media_url: mediaUrl,
+                                media_type: mediaType
+                            })))
+                            .select('id, author_id, group_id, content, media_url, media_type, created_at');
                     if (insertError) throw insertError;
                     if (!Array.isArray(createdPosts) || createdPosts.length !== destinations.length) {
                         throw new Error('Supabase did not return every created Community Feed post.');
@@ -15199,9 +15212,12 @@
             state.homeFeedDestinationSearch = '';
             renderApp();
             showToast(successMessage, 'success');
+        } finally {
+            state.homeFeedPublishing = false;
         }
+    }
 
-        function setHomeFeedTab(tab) {
+    function setHomeFeedTab(tab) {
             state.homeFeedTab = tab;
             renderApp();
         }
@@ -15904,10 +15920,17 @@
             const organization = post.organizationId
                 ? getNGODirectoryEntries().find(item => item.id === post.organizationId)
                 : null;
-            const image = post.image || project?.coverImage || organization?.coverImage || group.banner;
-            const postImages = Array.isArray(post.mediaUrls) && post.mediaUrls.length
+            const image = post.image || project?.coverImage || organization?.coverImage;
+            // Check multiple possible fields for multi-image arrays before falling back to single image
+            const postImages = (Array.isArray(post.mediaUrls) && post.mediaUrls.length
                 ? post.mediaUrls
-                : post.image ? [post.image] : [];
+                : Array.isArray(post.images) && post.images.length
+                    ? post.images
+                    : Array.isArray(post.media) && post.media.length
+                        ? post.media
+                        : Array.isArray(post.media_urls) && post.media_urls.length
+                            ? post.media_urls
+                            : post.image ? [post.image] : []);
             const comments = post.comments || [];
             const commentsVisible = state.expandedGroupPostId === post.id;
             const isLiked = Boolean(post.likedByCurrentUser);
@@ -15957,7 +15980,24 @@
                                     </div>
                                 </div>
                                 ${repostedPost.text ? renderCommunityTranslation(`feed-repost-${post.id}`, repostedPost.text, 'mt-3 break-words whitespace-pre-wrap text-xs leading-relaxed text-slate-700') : ''}
-                                ${repostedPost.image ? `<img src="${escapeHTML(repostedPost.image)}" alt="${t('home_feed_post_image')}" data-lightbox-images="${escapeHTML(JSON.stringify([repostedPost.image]))}" data-lightbox-index="0" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="mt-3 max-h-[420px] w-full cursor-zoom-in rounded-lg object-cover" loading="lazy">` : ''}
+                                ${(Array.isArray(repostedPost.mediaUrls) && repostedPost.mediaUrls.length
+                                    ? repostedPost.mediaUrls
+                                    : Array.isArray(repostedPost.images) && repostedPost.images.length
+                                        ? repostedPost.images
+                                        : Array.isArray(repostedPost.media) && repostedPost.media.length
+                                            ? repostedPost.media
+                                            : Array.isArray(repostedPost.media_urls) && repostedPost.media_urls.length
+                                                ? repostedPost.media_urls
+                                                : repostedPost.image ? [repostedPost.image] : [])
+                                    .map((url, index) => `<img src="${escapeHTML(url)}" alt="${t('home_feed_post_image')}" data-lightbox-images="${escapeHTML(JSON.stringify((Array.isArray(repostedPost.mediaUrls) && repostedPost.mediaUrls.length
+                                        ? repostedPost.mediaUrls
+                                        : Array.isArray(repostedPost.images) && repostedPost.images.length
+                                            ? repostedPost.images
+                                            : Array.isArray(repostedPost.media) && repostedPost.media.length
+                                                ? repostedPost.media
+                                                : Array.isArray(repostedPost.media_urls) && repostedPost.media_urls.length
+                                                    ? repostedPost.media_urls
+                                                    : repostedPost.image ? [repostedPost.image] : [])))}" data-lightbox-index="${index}" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="mt-3 max-h-[420px] w-full cursor-zoom-in rounded-lg object-cover" loading="lazy">`).join('')}
                             </div>
                         ` : organization ? `
                             ${renderHomeFeedOrganizationCard(organization)}
@@ -15974,9 +16014,9 @@
                             ${renderCommunityTranslation(`feed-post-${post.id}`, content, 'mt-3 break-words whitespace-pre-wrap text-sm leading-relaxed text-slate-700')}
                         ` : renderCommunityTranslation(`feed-post-${post.id}`, content, 'mt-4 break-words whitespace-pre-wrap text-sm leading-relaxed text-slate-700')}
                     </div>
-                    ${repostedPost || event || project || organization || (post.isSupabasePost && !post.mediaUrl) ? '' : post.mediaType === 'video'
+                    ${repostedPost || event || project || organization ? '' : post.mediaType === 'video'
                         ? `<video src="${escapeHTML(post.mediaUrl || image)}" controls class="mt-4 max-h-[28rem] w-full bg-slate-100"></video>`
-                        : renderHomeFeedPostImages(postImages, post.mediaUrl || image)}
+                        : renderHomeFeedPostImages(postImages, extractYouTubeVideoId(content) ? '' : (post.mediaUrl || image))}
                     ${renderYouTubeEmbed(content)}
                     <div class="mx-4 flex items-center gap-1 border-b border-slate-100 py-2 text-[10px] text-slate-500 sm:mx-5">
                         <i class="fa-solid fa-heart text-rose-500" aria-hidden="true"></i>${likes}
@@ -17833,6 +17873,14 @@
                                 <input id="edit-group-is-hidden" name="isHidden" type="checkbox" ${group.isHidden ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
                                 <span>${t('group_hide_from_directory')}</span>
                             </label>
+                            <div>
+                                <label for="edit-group-official-org" class="mb-1 block text-xs font-bold text-slate-700">${t('group_official_link_label')}</label>
+                                <select id="edit-group-official-org" name="officialOrgId" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
+                                    <option value="">${t('group_official_link_none')}</option>
+                                    ${getManagedProfileOrganizations().map(org => `<option value="${escapeHTML(org.id)}" ${group.organizationId === org.id && group.isOfficial ? 'selected' : ''}>${escapeHTML(org.name)}</option>`).join('')}
+                                </select>
+                                <p class="mt-1 text-xs text-slate-500">${t('group_official_link_help')}</p>
+                            </div>
                             <div class="flex justify-end">
                                 <button id="save-group-settings" type="submit" class="rounded-xl bg-primary-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-primary-700">${t('group_settings_save')}</button>
                             </div>
@@ -17889,6 +17937,7 @@
             const channels = getValidatedGroupChannelLinks(Object.fromEntries(
                 groupChannelPlatforms.map(channel => [channel.id, `edit-group-${channel.id}-url`])
             ));
+            const officialOrgId = String(formData.get('officialOrgId') || '').trim();
             if (!channels) return;
             const submitButton = form.querySelector('button[type="submit"]');
             if (submitButton) submitButton.disabled = true;
@@ -17899,37 +17948,102 @@
                     if (!user || user.id !== state.currentUser.id) {
                         throw new Error('The authenticated user does not match the group manager.');
                     }
-                    const { data, error } = await window.supabaseClient
-                        .from('groups')
-                        .update({
-                            name,
-                            description,
-                            handle: handle.replace(/^@/, ''),
-                            privacy: visibility === 'Private' ? 'private' : 'public',
-                            is_hidden: isHidden,
-                            avatar_url: avatar,
-                            cover_url: banner,
-                            channels
-                        })
-                        .eq('id', groupId)
-                        .select('id')
-                        .maybeSingle();
-                    if (error) throw error;
-                    if (!data) throw new Error('The group row was not found or could not be updated.');
+                    
+                    // Handle official organization linking
+                    const prevOrgId = group.organizationId || null;
+                    const prevIsOfficial = Boolean(group.isOfficial);
+                    
+                    if (officialOrgId) {
+                        // Link as official group of the selected organization
+                        await window.supabaseClient
+                            .from('groups')
+                            .update({ is_official: false, organization_id: null })
+                            .eq('organization_id', officialOrgId)
+                            .eq('is_official', true)
+                            .neq('id', groupId);
+                        
+                        await window.supabaseClient
+                            .from('organizations')
+                            .update({ official_group_id: groupId })
+                            .eq('id', officialOrgId);
+                        
+                        const { data, error } = await window.supabaseClient
+                            .from('groups')
+                            .update({
+                                name,
+                                description,
+                                handle: handle.replace(/^@/, ''),
+                                privacy: visibility === 'Private' ? 'private' : 'public',
+                                is_hidden: isHidden,
+                                avatar_url: avatar,
+                                cover_url: banner,
+                                channels,
+                                organization_id: officialOrgId,
+                                is_official: true
+                            })
+                            .eq('id', groupId)
+                            .select('id')
+                            .maybeSingle();
+                        if (error) throw error;
+                        if (!data) throw new Error('The group row was not found or could not be updated.');
+                        
+                        group.organizationId = officialOrgId;
+                        group.isOfficial = true;
+                    } else {
+                        if (prevIsOfficial && prevOrgId) {
+                            await window.supabaseClient
+                                .from('organizations')
+                                .update({ official_group_id: null })
+                                .eq('id', prevOrgId)
+                                .eq('official_group_id', groupId);
+                        }
+                        
+                        const { data, error } = await window.supabaseClient
+                            .from('groups')
+                            .update({
+                                name,
+                                description,
+                                handle: handle.replace(/^@/, ''),
+                                privacy: visibility === 'Private' ? 'private' : 'public',
+                                is_hidden: isHidden,
+                                avatar_url: avatar,
+                                cover_url: banner,
+                                channels,
+                                organization_id: null,
+                                is_official: false
+                            })
+                            .eq('id', groupId)
+                            .select('id')
+                            .maybeSingle();
+                        if (error) throw error;
+                        if (!data) throw new Error('The group row was not found or could not be updated.');
+                        
+                        group.organizationId = null;
+                        group.isOfficial = false;
+                    }
+                } else {
+                    // Non-Supabase group (local only)
+                    if (officialOrgId) {
+                        group.organizationId = officialOrgId;
+                        group.isOfficial = true;
+                    } else {
+                        group.organizationId = null;
+                        group.isOfficial = false;
+                    }
+                    Object.assign(group, {
+                        name,
+                        description,
+                        handle,
+                        visibility,
+                        isHidden,
+                        avatar,
+                        banner,
+                        channels,
+                        discordUrl: channels.discord || '',
+                        slackUrl: channels.slack || '',
+                        whatsappUrl: channels.whatsapp || ''
+                    });
                 }
-                Object.assign(group, {
-                    name,
-                    description,
-                    handle,
-                    visibility,
-                    isHidden,
-                    avatar,
-                    banner,
-                    channels,
-                    discordUrl: channels.discord || '',
-                    slackUrl: channels.slack || '',
-                    whatsappUrl: channels.whatsapp || ''
-                });
                 renderApp();
                 renderGroupSettingsModal(groupId);
                 showToast(t('group_settings_saved'), 'success');
@@ -18158,7 +18272,7 @@
             supabaseGroupsLoadPromise = (async () => {
                 const { data, error } = await window.supabaseClient
                     .from('groups')
-                    .select('id, creator_id, name, handle, description, category, country, privacy, is_hidden, avatar_url, cover_url, channels, status, created_at');
+                    .select('id, creator_id, organization_id, is_official, name, handle, description, category, country, privacy, is_hidden, avatar_url, cover_url, channels, status, created_at');
                 if (error) throw error;
                 if (loadUserId !== (state.currentUser?.id || null)) return;
 
@@ -18192,6 +18306,8 @@
                         existingGroup.whatsappUrl = '';
                         existingGroup.createdBy = row.creator_id;
                         existingGroup.creator_id = row.creator_id;
+                        existingGroup.organizationId = row.organization_id ?? existingGroup.organizationId ?? null;
+                        existingGroup.isOfficial = Boolean(row.is_official);
                         existingGroup.managerIds = [...new Set([...(existingGroup.managerIds || []), row.creator_id])];
                         existingGroup.visibility = row.privacy === 'private' ? 'Private' : 'Open';
                         existingGroup.isHidden = Boolean(row.is_hidden);
@@ -18214,6 +18330,8 @@
                         channels: row.channels || {},
                         createdBy: row.creator_id,
                         creator_id: row.creator_id,
+                        organizationId: row.organization_id ?? null,
+                        isOfficial: Boolean(row.is_official),
                         managerIds: row.creator_id ? [row.creator_id] : [],
                         members: isCurrentUserCreator ? 1 : 0,
                         joined: isCurrentUserCreator,
@@ -18748,6 +18866,7 @@
                         avatar_url: group.avatar,
                         cover_url: group.banner,
                         channels,
+                        is_official: false,
                         ...(includeOrganizationId && organizationId ? { organization_id: organizationId } : {})
                     })
                     .select('id, status, created_at')
@@ -20553,7 +20672,10 @@
                 .replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
             const organizationName = normalize(organization.name);
             if (!organizationName) return null;
+            // Prioritize official group linked via isOfficial flag
             return groups.find(group =>
+                group.isOfficial === true && group.organizationId === organization.id
+            ) || groups.find(group =>
                 group.organizationId === organization.id
                 || group.organization_id === organization.id
                 || group.ngoId === organization.id
@@ -22970,7 +23092,24 @@
                 </div>` : '';
             const quoteCard = repostedPost ? `
                 <article class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50">
-                    ${repostedPost.image ? `<img src="${escapeHTML(repostedPost.image)}" alt="" data-lightbox-images="${escapeHTML(JSON.stringify([repostedPost.image]))}" data-lightbox-index="0" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="max-h-80 w-full cursor-zoom-in rounded-xl object-contain">` : ''}
+                    ${(Array.isArray(repostedPost.mediaUrls) && repostedPost.mediaUrls.length
+                        ? repostedPost.mediaUrls
+                        : Array.isArray(repostedPost.images) && repostedPost.images.length
+                            ? repostedPost.images
+                            : Array.isArray(repostedPost.media) && repostedPost.media.length
+                                ? repostedPost.media
+                                : Array.isArray(repostedPost.media_urls) && repostedPost.media_urls.length
+                                    ? repostedPost.media_urls
+                                    : repostedPost.image ? [repostedPost.image] : [])
+                        .map((url, index) => `<img src="${escapeHTML(url)}" alt="" data-lightbox-images="${escapeHTML(JSON.stringify((Array.isArray(repostedPost.mediaUrls) && repostedPost.mediaUrls.length
+                            ? repostedPost.mediaUrls
+                            : Array.isArray(repostedPost.images) && repostedPost.images.length
+                                ? repostedPost.images
+                                : Array.isArray(repostedPost.media) && repostedPost.media.length
+                                    ? repostedPost.media
+                                    : Array.isArray(repostedPost.media_urls) && repostedPost.media_urls.length
+                                        ? repostedPost.media_urls
+                                        : repostedPost.image ? [repostedPost.image] : [])))}" data-lightbox-index="${index}" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="max-h-80 w-full cursor-zoom-in rounded-xl object-contain">`).join('')}
                     <div class="p-3 sm:p-4">
                         <div class="flex min-w-0 items-center gap-2">
                             ${repostedPost.avatar ? `<img src="${escapeHTML(repostedPost.avatar)}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy">` : ''}
@@ -23017,7 +23156,23 @@
                             </div>
                             <p class="mt-1 text-[10px] font-semibold text-slate-500">${isDirectPost ? t(post.groupId ? 'profile_activity_group_post' : 'profile_activity_personal_post') : `<i class="fa-solid fa-retweet mr-1" aria-hidden="true"></i>${content ? t('profile_activity_quoted') : t('profile_activity_reposted')}`}</p>
                             ${content ? renderCommunityTranslation(`profile-post-${postId}`, content, 'mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200') : ''}
-                            ${isDirectPost && post.image ? `<img src="${escapeHTML(post.image)}" alt="${escapeHTML(t('home_feed_post_image'))}" data-lightbox-images="${escapeHTML(JSON.stringify([post.image]))}" data-lightbox-index="0" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="mt-3 max-h-80 w-full cursor-zoom-in rounded-xl object-contain">` : ''}
+                            ${isDirectPost && (Array.isArray(post.mediaUrls) && post.mediaUrls.length
+                        ? post.mediaUrls
+                        : Array.isArray(post.images) && post.images.length
+                            ? post.images
+                            : Array.isArray(post.media) && post.media.length
+                                ? post.media
+                                : Array.isArray(post.media_urls) && post.media_urls.length
+                                    ? post.media_urls
+                                    : post.image ? [post.image] : []).length ? renderHomeFeedPostImages((Array.isArray(post.mediaUrls) && post.mediaUrls.length
+                        ? post.mediaUrls
+                        : Array.isArray(post.images) && post.images.length
+                            ? post.images
+                            : Array.isArray(post.media) && post.media.length
+                                ? post.media
+                                : Array.isArray(post.media_urls) && post.media_urls.length
+                                    ? post.media_urls
+                                    : post.image ? [post.image] : []), '') : ''}
                             ${isDirectPost ? renderYouTubeEmbed(content) : ''}
                             ${quoteCard}
                             <div class="mt-4 grid grid-cols-4 gap-1 border-t border-slate-100 pt-2 dark:border-slate-800">
