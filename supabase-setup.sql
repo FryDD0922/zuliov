@@ -401,6 +401,10 @@ create table if not exists public.posts (
     content text not null,
     media_url text,
     media_type text check (media_type is null or media_type in ('image', 'video')),
+    is_official_update boolean not null default false,
+    dispatch_kind text check (dispatch_kind in ('announcement', 'progress', 'milestone')),
+    dispatch_title text,
+    dispatch_pinned boolean not null default false,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
     constraint posts_content_length check (char_length(content) <= 1000)
@@ -413,6 +417,10 @@ alter table public.posts
     add column if not exists content text,
     add column if not exists media_url text,
     add column if not exists media_type text,
+    add column if not exists is_official_update boolean not null default false,
+    add column if not exists dispatch_kind text check (dispatch_kind in ('announcement', 'progress', 'milestone')),
+    add column if not exists dispatch_title text,
+    add column if not exists dispatch_pinned boolean not null default false,
     add column if not exists created_at timestamptz not null default now(),
     add column if not exists updated_at timestamptz not null default now();
 
@@ -420,6 +428,9 @@ create index if not exists posts_group_created_at_idx
     on public.posts (group_id, created_at desc);
 create index if not exists posts_author_created_at_idx
     on public.posts (author_id, created_at desc);
+create index if not exists posts_group_official_pinned_idx
+    on public.posts (group_id, is_official_update, dispatch_pinned desc, created_at desc)
+    where is_official_update = true;
 
 create table if not exists public.post_likes (
     post_id uuid not null references public.posts (id) on delete cascade,
@@ -755,7 +766,7 @@ begin
     from public.groups as creator_groups
     where creator_groups.creator_id = new.creator_id;
 
-    if existing_group_count >= 2 then
+    if existing_group_count >= 1 then
         new.status := 'pending';
     end if;
 
@@ -1214,6 +1225,21 @@ create policy "Users can create their own posts"
             organization_id is null
             or public.is_organization_admin(organization_id)
         )
+        and (
+            -- Regular members can only create non-official posts
+            is_official_update = false
+            or (
+                is_official_update = true
+                and exists (
+                    select 1
+                    from public.group_members as membership
+                    where membership.group_id = posts.group_id
+                      and membership.user_id = (select auth.uid())
+                      and membership.status = 'active'
+                      and lower(membership.role) in ('owner', 'admin', 'moderator')
+                )
+            )
+        )
     );
 
 drop policy if exists "Authors and admins can delete posts" on public.posts;
@@ -1228,6 +1254,69 @@ create policy "Authors and admins can delete posts"
             from public.profiles as admin_profile
             where admin_profile.id = (select auth.uid())
               and lower(trim(admin_profile.role)) = 'admin'
+        )
+        or exists (
+            select 1
+            from public.group_members as membership
+            where membership.group_id = posts.group_id
+              and membership.user_id = (select auth.uid())
+              and membership.status = 'active'
+              and lower(membership.role) in ('owner', 'admin', 'moderator')
+        )
+    );
+
+drop policy if exists "Authors and group admins can update posts" on public.posts;
+create policy "Authors and group admins can update posts"
+    on public.posts
+    for update
+    to authenticated
+    using (
+        author_id = (select auth.uid())
+        or exists (
+            select 1
+            from public.profiles as admin_profile
+            where admin_profile.id = (select auth.uid())
+              and lower(trim(admin_profile.role)) = 'admin'
+        )
+        or exists (
+            select 1
+            from public.group_members as membership
+            where membership.group_id = posts.group_id
+              and membership.user_id = (select auth.uid())
+              and membership.status = 'active'
+              and lower(membership.role) in ('owner', 'admin', 'moderator')
+        )
+    )
+    with check (
+        author_id = (select auth.uid())
+        or exists (
+            select 1
+            from public.profiles as admin_profile
+            where admin_profile.id = (select auth.uid())
+              and lower(trim(admin_profile.role)) = 'admin'
+        )
+        or exists (
+            select 1
+            from public.group_members as membership
+            where membership.group_id = posts.group_id
+              and membership.user_id = (select auth.uid())
+              and membership.status = 'active'
+              and lower(membership.role) in ('owner', 'admin', 'moderator')
+        )
+        and (
+            -- Only owner/admin/moderator can change official update fields
+            is_official_update = false
+            or (
+                is_official_update = true
+                and exists (
+                    select 1
+                    from public.group_members as membership
+                    where membership.group_id = posts.group_id
+                      and membership.user_id = (select auth.uid())
+                      and membership.status = 'active'
+                      and lower(membership.role) in ('owner', 'admin', 'moderator')
+                )
+            )
         )
     );
 

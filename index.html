@@ -1581,7 +1581,7 @@
                 group_description_too_long: "La descripción debe tener 300 caracteres o menos.",
                 group_create_error: "No se pudo guardar el grupo. Comprueba tu sesión e inténtalo de nuevo.",
                 group_create_success: "Grupo creado. ¡Invita a la comunidad a participar!",
-                group_create_pending_notice: "Ya alcanzaste el límite de 2 grupos directos. Este 3er grupo se enviará a revisión de un administrador antes de publicarse.",
+                group_create_pending_notice: "Ya alcanzaste el límite de 1 grupo directo. Este 2º grupo se enviará a revisión de un administrador antes de publicarse.",
                 group_create_pending_success: "El grupo quedó pendiente de aprobación por un administrador.",
                 group_pending_review: "En revisión",
                 group_pending_publish_unavailable: "Este grupo está pendiente de aprobación y todavía no puede publicar eventos.",
@@ -1651,6 +1651,32 @@
                 group_attach_project: "Adjuntar proyecto (opcional)",
                 group_post_submit: "Publicar",
                 group_posts: "Publicaciones",
+                group_official_updates: "Official Updates / Impact Dispatches",
+                group_official_updates_label: "Bitácora oficial de avances y anuncios",
+                group_official_updates_view_all: "Ver todo ({count})",
+                group_official_updates_empty: "Aún no hay despachos oficiales.",
+                group_official_updates_create_first: "Crea el primer despacho oficial",
+                group_post_type_feed: "Publicación en el muro (normal)",
+                group_post_type_official: "Despacho oficial (Official Dispatch)",
+                group_dispatch_title_label: "Título del despacho (opcional)",
+                group_dispatch_title_placeholder: "Ej: Hito: 100 pozos de agua completados",
+                group_dispatch_kind_label: "Tipo de despacho",
+                group_dispatch_kind_announcement: "Anuncio",
+                group_dispatch_kind_progress: "Avance de campo",
+                group_dispatch_kind_milestone: "Hito",
+                group_dispatch_pin_label: "Fijar en la parte superior",
+                group_impact_log_title: "Bitácora de Impacto del Grupo",
+                group_impact_log_subtitle: "Historial completo de despachos oficiales",
+                group_impact_log_filter_all: "Todos",
+                group_impact_log_filter_announcement: "Anuncios",
+                group_impact_log_filter_progress: "Avances",
+                group_impact_log_filter_milestone: "Hitos",
+                group_impact_log_no_results: "No hay despachos que coincidan con el filtro.",
+                group_impact_log_attached_project: "Proyecto adjunto:",
+                group_impact_log_by: "Por",
+                group_official_badge: "OFICIAL",
+                group_post_media_max_reached: "Máximo de 6 imágenes alcanzado.",
+                group_post_media_skipped: "imágenes omitidas.",
                 group_no_posts: "Aún no hay publicaciones.",
                 group_start_conversation: "Inicia la conversación con el grupo.",
                 group_post_comment: "Comentar",
@@ -2808,7 +2834,7 @@
                 group_description_too_long: "The description must be 300 characters or fewer.",
                 group_create_error: "The group could not be saved. Check your session and try again.",
                 group_create_success: "Group created. Invite the community to join!",
-                group_create_pending_notice: "You have reached the limit of 2 directly created groups. This 3rd group will be sent to an administrator for review before publication.",
+                group_create_pending_notice: "You have reached the limit of 1 directly created group. This 2nd group will be sent to an administrator for review before publication.",
                 group_create_pending_success: "The group is pending approval by an administrator.",
                 group_pending_review: "Pending review",
                 group_pending_publish_unavailable: "This group is pending approval and cannot publish events yet.",
@@ -2878,6 +2904,32 @@
                 group_attach_project: "Attach project (optional)",
                 group_post_submit: "Post",
                 group_posts: "Posts",
+                group_official_updates: "Official Updates / Impact Dispatches",
+                group_official_updates_label: "Official log of progress and announcements",
+                group_official_updates_view_all: "View all ({count})",
+                group_official_updates_empty: "No official dispatches yet.",
+                group_official_updates_create_first: "Create the first official dispatch",
+                group_post_type_feed: "Feed post (normal)",
+                group_post_type_official: "Official dispatch",
+                group_dispatch_title_label: "Dispatch title (optional)",
+                group_dispatch_title_placeholder: "E.g., Milestone: 100 water wells completed",
+                group_dispatch_kind_label: "Dispatch type",
+                group_dispatch_kind_announcement: "Announcement",
+                group_dispatch_kind_progress: "Field Progress",
+                group_dispatch_kind_milestone: "Milestone",
+                group_dispatch_pin_label: "Pin to top",
+                group_impact_log_title: "Group Impact Log",
+                group_impact_log_subtitle: "Complete history of official dispatches",
+                group_impact_log_filter_all: "All",
+                group_impact_log_filter_announcement: "Announcements",
+                group_impact_log_filter_progress: "Progress",
+                group_impact_log_filter_milestone: "Milestones",
+                group_impact_log_no_results: "No dispatches match the filter.",
+                group_impact_log_attached_project: "Attached project:",
+                group_impact_log_by: "By",
+                group_official_badge: "OFFICIAL",
+                group_post_media_max_reached: "Maximum of 6 images reached.",
+                group_post_media_skipped: "images skipped.",
                 group_no_posts: "There are no posts yet.",
                 group_start_conversation: "Start the conversation with the group.",
                 group_post_comment: "Comment",
@@ -4141,8 +4193,17 @@
             homeFeedMedia: [],
             homeFeedLightboxImages: [],
             homeFeedLightboxIndex: 0,
-            groupPostImagePreviewUrl: null,
-            groupPostImageFile: null,
+            groupPostMediaFiles: [],
+            groupPostMediaPreviewUrls: [],
+            groupPostType: 'feed',
+            groupPostDispatchTitle: '',
+            groupPostDispatchKind: 'announcement',
+            groupPostDispatchPinned: false,
+            groupImpactLogModalOpen: false,
+            groupImpactLogGroupId: null,
+            groupImpactLogFilter: 'all',
+            groupImpactLogLightboxImages: [],
+            groupImpactLogLightboxIndex: 0,
             supabaseFeedLoading: false,
             supabaseFeedLoaded: false,
             supabaseFeedPosts: [],
@@ -5193,17 +5254,21 @@
                     managedGroupIds: [...(state.currentUser?.managedGroupIds || [])]
                 };
             }
+            const coverImage = organization.cover_url || organization.banner_url || organization.logo_url || '';
+            const avatarImage = organization.avatar_url || organization.logo_url || organization.logo || '';
+            const location = organization.country || '';
+            const bio = organization.mission || organization.description || '';
             state.currentUser = {
                 ...(state.personalUser || defaultUserProfile),
                 id: organization.id,
                 name: organization.name,
                 role: 'ngo',
-                avatar: organization.logo_url || organization.avatar_url || organization.logo || '',
-                coverImage: ngoData.coverImage,
+                avatar: avatarImage,
+                coverImage: coverImage,
                 coverPositionY: 50,
-                location: `${ngoData.city}, ${ngoData.country}`,
+                location: location,
                 joinedDate: currentLang === 'es' ? 'ONG verificada' : 'Verified NGO',
-                bio: ngoData.tagline
+                bio: bio
             };
             selectedNGOId = organization.id;
         }
@@ -5245,8 +5310,15 @@
                     name: ngoData.name,
                     logo: ngoData.logoUrl,
                     logo_url: ngoData.logoUrl,
+                    cover_url: ngoData.coverImage,
+                    avatar_url: ngoData.logoUrl,
+                    banner_url: ngoData.coverImage,
                     handle: ngoData.handle,
-                    verification_status: 'verified'
+                    verification_status: 'verified',
+                    mission: ngoData.tagline,
+                    country: ngoData.country,
+                    website: ngoData.website,
+                    org_type: 'ngo'
                 }];
             }
             return userManagedOrganizations.map(organization => ({
@@ -5255,7 +5327,13 @@
                 name: organization.name,
                 logo: organization.logo_url || '',
                 logo_url: organization.logo_url || '',
-                handle: normalizeGroupHandle(organization.handle || organization.name)
+                cover_url: organization.cover_url || '',
+                // avatar_url and banner_url don't exist in DB - use logo_url/cover_url as fallbacks in activateManagedOrganization
+                handle: normalizeGroupHandle(organization.handle || organization.name),
+                mission: organization.mission || '',
+                country: organization.country || '',
+                website: organization.website || '',
+                org_type: organization.org_type || 'ngo'
             }));
         }
 
@@ -5283,7 +5361,7 @@
             request = Promise.resolve().then(async () => {
                 try {
                     const { data, error } = await window.supabaseClient.from('organizations')
-                        .select('id, name, handle, creator_id, logo_url, verification_status')
+                        .select('id, name, handle, creator_id, logo_url, cover_url, mission, country, website, org_type, verification_status')
                         .eq('creator_id', userId)
                         .eq('verification_status', 'verified')
                         .order('name', { ascending: true });
@@ -13771,7 +13849,7 @@
                 const [followingResult, postsResult, reportsResult] = await Promise.all([
                     window.supabaseClient.from('follows').select('following_id').eq('follower_id', user.id),
                     window.supabaseClient.from('posts')
-                        .select('id, author_id, group_id, organization_id, content, media_url, media_type, created_at')
+                        .select('id, author_id, group_id, organization_id, content, media_url, media_type, created_at, is_official_update, dispatch_kind, dispatch_title, dispatch_pinned')
                         .not('group_id', 'is', null)
                         .order('created_at', { ascending: false })
                         .limit(50),
@@ -13905,7 +13983,11 @@
                         isSupabasePost: true,
                         followedByCurrentUser: followedUserIds.has(row.author_id)
                             || Boolean(row.group_id && userAndAlliedGroupIds.has(row.group_id))
-                            || Boolean(group?.creator_id && followedUserIds.has(group.creator_id))
+                            || Boolean(group?.creator_id && followedUserIds.has(group.creator_id)),
+                        isOfficialUpdate: row.is_official_update === true,
+                        dispatchKind: row.dispatch_kind,
+                        dispatchTitle: row.dispatch_title,
+                        dispatchPinned: row.dispatch_pinned === true
                     };
                 });
                 state.supabaseFeedLoaded = true;
@@ -16556,6 +16638,59 @@
             `;
         }
 
+        function getDispatchKindIcon(kind) { switch (kind) { case 'announcement': return 'fa-bullhorn'; case 'progress': return 'fa-seedling'; case 'milestone': return 'fa-flag-checkered'; default: return 'fa-bullhorn'; } }
+        function getDispatchKindBgClass(kind) { switch (kind) { case 'announcement': return 'bg-blue-100 dark:bg-blue-900/30'; case 'progress': return 'bg-emerald-100 dark:bg-emerald-900/30'; case 'milestone': return 'bg-purple-100 dark:bg-purple-900/30'; default: return 'bg-amber-100 dark:bg-amber-900/30'; } }
+        function getDispatchKindTextClass(kind) { switch (kind) { case 'announcement': return 'text-blue-700 dark:text-blue-300'; case 'progress': return 'text-emerald-700 dark:text-emerald-300'; case 'milestone': return 'text-purple-700 dark:text-purple-300'; default: return 'text-amber-700 dark:text-amber-300'; } }
+
+        function renderGroupPostMediaPreview() {
+            const urls = state.groupPostMediaPreviewUrls;
+            if (!urls.length) return '';
+            return `
+                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 max-w-full" role="list" aria-label="Attached media">
+                    ${urls.map((url, index) => `
+                        <div class="relative group aspect-square overflow-hidden rounded-xl bg-slate-100 border border-slate-200" role="listitem">
+                            <img src="${escapeHTML(url)}" alt="${t('home_feed_media_preview')} ${index + 1}" class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105">
+                            <button type="button" onclick="removeGroupPostMedia(${index})" aria-label="${t('remove_photo')}" class="absolute top-1 right-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center justify-center rounded-full bg-slate-900/80 p-1.5 text-white shadow-md hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" tabindex="-1">
+                                <i class="fa-solid fa-xmark text-[10px]" aria-hidden="true"></i>
+                            </button>
+                            <span class="absolute bottom-1 left-1 text-[10px] font-bold text-white bg-slate-900/50 px-1.5 py-0.5 rounded">${index + 1}</span>
+                        </div>
+                    `).join('')}
+                </div>
+                ${urls.length >= 6 ? `<p class="mt-1 text-xs text-slate-500 text-center">${t('group_post_media_max_reached')}</p>` : ''}
+            `;
+        }
+
+        function renderOfficialUpdateMedia(update) {
+            const mediaUrls = Array.isArray(update.mediaUrls) && update.mediaUrls.length
+                ? update.mediaUrls
+                : (update.image ? [update.image] : []);
+            if (!mediaUrls.length) return '';
+            if (mediaUrls.length === 1) {
+                return `<div class="mt-3 overflow-hidden rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20"><img src="${escapeHTML(mediaUrls[0])}" alt="${t('home_feed_media_preview')}" class="w-full h-auto object-cover" onclick="openHomeFeedLightbox('${escapeHTML(JSON.stringify(mediaUrls))}', 0)" style="cursor: zoom-in;"></div>`;
+            }
+            return `
+                <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 max-w-full" role="list" aria-label="Attachments">
+                    ${mediaUrls.map((url, index) => `
+                        <button type="button" onclick="openHomeFeedLightbox('${escapeHTML(JSON.stringify(mediaUrls))}', ${index})" class="relative aspect-square overflow-hidden rounded-lg bg-slate-100 border border-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" role="listitem" aria-label="${t('home_feed_media_preview')} ${index + 1} of ${mediaUrls.length}">
+                            <img src="${escapeHTML(url)}" alt="" class="h-full w-full object-cover transition-transform duration-200 hover:scale-105" loading="lazy">
+                            ${mediaUrls.length > 1 && index === 0 ? `<span class="absolute bottom-2 right-2 inline-flex items-center justify-center rounded-full bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-white">+${mediaUrls.length - 1}</span>` : ''}
+                        </button>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderOfficialUpdatesSection(group, officialUpdates) {
+            if (!officialUpdates?.length) return '';
+            const sortedUpdates = [...officialUpdates].sort((a, b) => { if (a.dispatchPinned && !b.dispatchPinned) return -1; if (!a.dispatchPinned && b.dispatchPinned) return 1; return (b.createdAt || 0) - (a.createdAt || 0); });
+            const featuredUpdate = sortedUpdates.find(u => u.dispatchPinned) || sortedUpdates[0];
+            const remainingCount = sortedUpdates.length - 1;
+            const dispatchKindLabels = { announcement: t('group_dispatch_kind_announcement'), progress: t('group_dispatch_kind_progress'), milestone: t('group_dispatch_kind_milestone') };
+            const formatDate = (createdAt) => { if (!createdAt) return ''; const date = new Date(createdAt); return date.toLocaleDateString(currentLang === 'es' ? 'es-ES' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }); };
+            return `\n<section class="mt-8" aria-labelledby="official-updates-title"><div class="relative rounded-2xl border-2 border-amber-200 bg-amber-50 p-4 sm:p-5 dark:border-amber-800 dark:bg-amber-900/20"><div class="flex items-start justify-between gap-3 mb-3"><div class="flex items-center gap-2"><span class="inline-flex items-center justify-center rounded-full bg-amber-100 p-1.5 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" aria-hidden="true"><i class="fa-solid fa-bullhorn text-lg"></i></span><div><h2 id="official-updates-title" class="text-sm font-black uppercase tracking-wider text-slate-800 dark:text-amber-200">${t('group_official_updates')}</h2><p class="mt-0.5 text-[10px] text-slate-600 dark:text-slate-400">${t('group_official_updates_label')}</p></div></div>${sortedUpdates.length > 1 ? `<button type="button" onclick="openGroupImpactLog('${group.id}')" class="shrink-0 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-100 hover:border-amber-400 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50">${t('group_official_updates_view_all').replace('{count}', sortedUpdates.length)}</button>` : ''}</div><article class="relative overflow-hidden rounded-xl border border-amber-200 bg-white p-4 shadow-subtle dark:border-amber-700 dark:bg-slate-800" onclick="openGroupImpactLog('${group.id}')" style="cursor: pointer;">${featuredUpdate.dispatchPinned ? `<span class="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" aria-label="Pinned"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> ${t('group_dispatch_pin_label')}</span>` : ''}<div class="flex items-start gap-3"><div class="shrink-0 flex items-center justify-center rounded-xl ${getDispatchKindBgClass(featuredUpdate.dispatchKind)} p-2.5 ${getDispatchKindTextClass(featuredUpdate.dispatchKind)}" aria-hidden="true"><i class="fa-solid ${getDispatchKindIcon(featuredUpdate.dispatchKind)} text-xl"></i></div><div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">${t('group_official_badge')}</span>${featuredUpdate.dispatchKind ? `<span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-300">${dispatchKindLabels[featuredUpdate.dispatchKind] || featuredUpdate.dispatchKind}</span>` : ''}</div>${featuredUpdate.dispatchTitle ? `<h3 class="mt-2 text-base font-bold text-slate-900 dark:text-white">${escapeHTML(featuredUpdate.dispatchTitle)}</h3>` : ''}<p class="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-300 line-clamp-3">${escapeHTML(groupPostText(featuredUpdate, 'text') || '')}</p><div class="mt-3 flex items-center gap-3 text-[10px] text-slate-500 dark:text-slate-400"><span class="flex items-center gap-1"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${formatDate(featuredUpdate.createdAt)}</span><span class="flex items-center gap-1"><i class="fa-regular fa-user" aria-hidden="true"></i>${escapeHTML(groupPostText(featuredUpdate, 'author') || '')}${featuredUpdate.role ? ` · ${escapeHTML(groupPostText(featuredUpdate, 'role'))}` : ''}</span>${featuredUpdate.projectId ? `<span class="flex items-center gap-1"><i class="fa-solid fa-folder-open" aria-hidden="true"></i>${escapeHTML(state.projects.find(p => p.id === featuredUpdate.projectId)?.title || '')}</span>` : ''}</div></div><div class="shrink-0 flex items-center"><i class="fa-solid fa-chevron-right text-slate-400" aria-hidden="true"></i></div></div>${renderOfficialUpdateMedia(featuredUpdate)}</article>${remainingCount > 0 ? `<p class="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">${t('group_official_updates_view_all').replace('{count}', sortedUpdates.length)}</p>` : ''}</div></section>`;
+        }
+
         function renderGroupDetail(canvas, group) {
             if (group.isHidden && !isGroupMemberOrManager(group)) {
                 canvas.innerHTML = `
@@ -16584,10 +16719,13 @@
             const isFavorite = getFavoriteGroupIds().includes(group.id);
             const projects = state.projects;
             const supabaseGroupPosts = state.supabaseFeedPosts.filter(post => post.groupId === group.id);
-            const groupPosts = [...new Map(
+            const allGroupPosts = [...new Map(
                 [...group.posts, ...supabaseGroupPosts, ...(group.eventPosts || [])]
                     .map(post => [post.id, post])
             ).values()];
+            // Separate official updates from regular posts
+            const officialUpdates = allGroupPosts.filter(post => post.isOfficialUpdate === true);
+            const groupPosts = allGroupPosts.filter(post => post.isOfficialUpdate !== true);
             const groupChannels = getGroupChannelUrls(group);
             const communityChannels = [
                 {
@@ -16722,31 +16860,29 @@
                                     </div>
                                 </section>
                             </div>
-                            <form onsubmit="publishGroupPost(event, '${group.id}')" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+                            <form onsubmit="publishGroupPost(event, '${group.id}')" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5" data-group-id="${group.id}">
                                 <label for="group-post-text" class="mb-2 block text-xs font-bold text-slate-700">${t('group_post_label')}</label>
                                 <textarea id="group-post-text" name="text" required maxlength="500" rows="3" oninput="updateGroupPostCharacterCount(this)" placeholder="${t('group_post_placeholder')}" class="w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"></textarea>
                                 <p id="group-post-character-count" aria-live="polite" class="mt-1 text-right text-xs text-slate-500">0 / 500</p>
-                                ${state.groupPostImagePreviewUrl ? `
-                                    <div id="group-post-image-preview" class="relative mt-3 overflow-hidden rounded-xl border border-slate-200 sm:max-w-sm">
-                                        <button type="button" aria-label="${t('remove_photo')}" onclick="clearGroupPostImage()" class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-3 py-1.5 text-xs font-bold text-white shadow-md transition-colors hover:bg-slate-900">
-                                            <span aria-hidden="true">×</span>${t('remove_photo')}
-                                        </button>
-                                        <img src="${escapeHTML(state.groupPostImagePreviewUrl)}" alt="${escapeHTML(t('home_feed_media_preview'))}" class="w-full max-h-80 rounded-xl bg-slate-50 object-contain">
-                                    </div>
-                                ` : '<div id="group-post-image-preview"></div>'}
+                                <div id="group-post-media-preview" class="mt-3">
+                                    ${renderGroupPostMediaPreview()}
+                                </div>
                                 <div class="mt-3 flex flex-col gap-3 sm:flex-row">
-                                    <label for="group-post-image-input" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 focus-within:ring-2 focus-within:ring-primary-400">
-                                        <i class="fa-regular fa-image" aria-hidden="true"></i>${t('home_feed_add_media')}
+                                    <label for="group-post-image-input" class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 focus-within:ring-2 focus-within:ring-primary-400" ${state.groupPostMediaPreviewUrls.length >= 6 ? 'style="display:none;"' : ''}>
+                                        <i class="fa-regular fa-image" aria-hidden="true"></i>${t('home_feed_add_media')}${state.groupPostMediaPreviewUrls.length > 0 ? ` (${state.groupPostMediaPreviewUrls.length}/6)` : ''}
                                     </label>
-                                    <input id="group-post-image-input" type="file" accept="image/*" onchange="handleGroupPostImageChange(event)" class="sr-only">
+                                    <input id="group-post-image-input" type="file" accept="image/*" multiple onchange="handleGroupPostImageChange(event)" class="sr-only">
                                     <label class="sr-only" for="group-post-project">${t('group_attach_project')}</label>
                                     <select id="group-post-project" name="projectId" class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
                                         <option value="">${t('group_attach_project')}</option>
                                         ${projects.map(project => `<option value="${escapeHTML(project.id)}">${escapeHTML(project.title)}</option>`).join('')}
                                     </select>
+                                    ${canPostOfficialUpdate(group.id) ? renderOfficialDispatchFields() : ''}
                                     <button type="submit" class="rounded-lg bg-primary-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-primary-700"><i class="fa-solid fa-paper-plane mr-1.5"></i>${t('group_post_submit')}</button>
                                 </div>
                             </form>
+
+                            ${renderOfficialUpdatesSection(group, officialUpdates)}
 
                             <div class="mt-8 space-y-5">
                                 <h2 class="text-sm font-black uppercase tracking-wider text-slate-800">${t('group_posts')}</h2>
@@ -16761,6 +16897,26 @@
                         </div>
                     </div>
                 </section>
+            `;
+        }
+
+        function renderGroupPostMediaGallery(post) {
+            const mediaUrls = Array.isArray(post.mediaUrls) && post.mediaUrls.length
+                ? post.mediaUrls
+                : (post.image ? [post.image] : []);
+            if (!mediaUrls.length) return '';
+            if (mediaUrls.length === 1) {
+                return `<img src="${escapeHTML(mediaUrls[0])}" alt="${t('home_feed_post_image')}" class="mt-4 object-contain max-h-[28rem] w-full bg-slate-100 rounded-xl" onclick="openHomeFeedLightbox('${escapeHTML(JSON.stringify(mediaUrls))}', 0)" style="cursor: zoom-in;">`;
+            }
+            return `
+                <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 max-w-full" role="list" aria-label="Post images">
+                    ${mediaUrls.map((url, index) => `
+                        <button type="button" onclick="openHomeFeedLightbox('${escapeHTML(JSON.stringify(mediaUrls))}', ${index})" class="relative group aspect-square overflow-hidden rounded-xl bg-slate-100 border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500" role="listitem" aria-label="${t('home_feed_media_preview')} ${index + 1} of ${mediaUrls.length}">
+                            <img src="${escapeHTML(url)}" alt="" class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" loading="lazy">
+                            ${mediaUrls.length > 1 && index === 0 ? `<span class="absolute bottom-2 right-2 inline-flex items-center justify-center rounded-full bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-white">+${mediaUrls.length - 1}</span>` : ''}
+                        </button>
+                    `).join('')}
+                </div>
             `;
         }
 
@@ -16851,7 +17007,7 @@
                             </span>
                         </button>
                     ` : ''}
-                    ${post.image ? `<img src="${escapeHTML(post.image)}" alt="${t('home_feed_post_image')}" class="mt-4 object-contain max-h-[28rem] w-full bg-slate-100">` : ''}
+                    ${renderGroupPostMediaGallery(post)}
                     ${renderYouTubeEmbed(content)}
                     <div class="mt-4 flex gap-4 border-t border-slate-100 pt-3">
                         <button type="button" onclick="toggleGroupPostComments('${post.id}')" class="text-xs font-semibold text-slate-500 hover:text-primary-600"><i class="fa-regular fa-comment mr-1.5"></i>${t('group_post_comment')}${post.comments.length ? ` (${post.comments.length})` : ''}</button>
@@ -17137,8 +17293,15 @@
                         error: null
                     };
                     const group = state.groups.find(item => item.id === groupId);
-                    if (group && currentMembership && ['owner', 'admin', 'moderator'].includes(currentMembership.role)) {
-                        group.managerIds = [...new Set([...(group.managerIds || []), user.id])];
+                    if (group) {
+                        // Populate group memberships for canPostOfficialUpdate check
+                        group.memberships = mappedMembers.map(member => ({
+                            userId: member.user_id,
+                            role: member.role
+                        }));
+                        if (currentMembership && ['owner', 'admin', 'moderator'].includes(currentMembership.role)) {
+                            group.managerIds = [...new Set([...(group.managerIds || []), user.id])];
+                        }
                     }
                 } catch (error) {
                     console.error('Unable to load group leaders and alliances from Supabase.', error);
@@ -18628,7 +18791,7 @@
                 .eq('creator_id', user.id)
                 .in('status', ['approved', 'pending']);
             if (error) throw error;
-            return state.currentUser?.role !== 'admin' && (count || 0) >= 2;
+            return state.currentUser?.role !== 'admin' && (count || 0) >= 1;
         }
 
         async function updateCreateGroupReviewNotice() {
@@ -18941,7 +19104,7 @@
             }
         }
 
-        function publishGroupPost(event, groupId) {
+        async function publishGroupPost(event, groupId) {
             event.preventDefault();
             const group = state.groups.find(item => item.id === groupId);
             if (!group) return;
@@ -18955,13 +19118,101 @@
             }
             const text = rawText.trim();
             const projectId = String(formData.get('projectId') || '');
-            const image = state.groupPostImageFile ? state.groupPostImagePreviewUrl : null;
-            if (!text) {
+            const postType = String(formData.get('postType') || 'feed');
+            const isOfficialUpdate = postType === 'official';
+            const dispatchTitle = isOfficialUpdate ? String(formData.get('dispatchTitle') || '').trim() : '';
+            const dispatchKind = isOfficialUpdate ? String(formData.get('dispatchKind') || 'announcement') : null;
+            const dispatchPinned = isOfficialUpdate ? formData.get('dispatchPinned') === 'on' : false;
+
+            if (!text && state.groupPostMediaFiles.length === 0) {
                 showToast(t('group_post_empty_error'), 'info');
                 return;
             }
-            const createdAt = Date.now();
-            group.posts.unshift({
+
+            const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+            if (submitButton) submitButton.disabled = true;
+
+            const { mediaUrls, mediaUrl, mediaType, image } = await uploadGroupPostMedia();
+            if (mediaUrls === null && state.groupPostMediaFiles.length > 0) {
+                if (submitButton) submitButton.disabled = false;
+                return;
+            }
+
+            // Insert post into Supabase
+            const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
+            if (userError) throw userError;
+            if (!user || user.id !== state.currentUser.id) throw new Error('You must be signed in to publish to the group.');
+
+            const { data: createdPost, error: insertError } = await window.supabaseClient
+                .from('posts')
+                .insert({
+                    author_id: user.id,
+                    group_id: groupId,
+                    content: text,
+                    media_url: mediaUrl,
+                    media_type: mediaType,
+                    is_official_update: isOfficialUpdate,
+                    dispatch_kind: dispatchKind,
+                    dispatch_title: dispatchTitle || null,
+                    dispatch_pinned: dispatchPinned
+                })
+                .select('id, author_id, group_id, content, media_url, media_type, created_at, is_official_update, dispatch_kind, dispatch_title, dispatch_pinned')
+                .single();
+
+            if (insertError) throw insertError;
+            if (!createdPost) throw new Error('Supabase did not return the created post.');
+
+            // Create local post with the real Supabase ID
+            createGroupPost(group, groupId, text, projectId, roleKey, Date.parse(createdPost.created_at), image, mediaUrls, mediaUrl, mediaType, isOfficialUpdate, dispatchTitle, dispatchKind, dispatchPinned);
+            // Override the temporary ID with the real Supabase ID
+            group.posts[0].id = createdPost.id;
+            group.posts[0].isSupabasePost = true;
+            group.posts[0].createdAt = Date.parse(createdPost.created_at);
+            group.posts[0].date = new Date(createdPost.created_at).toLocaleString(currentLang === 'es' ? 'es-ES' : 'en-US');
+
+            state.groupPostMediaFiles = [];
+            state.groupPostMediaPreviewUrls = [];
+            state.groupPostType = 'feed';
+            state.groupPostDispatchTitle = '';
+            state.groupPostDispatchKind = 'announcement';
+            state.groupPostDispatchPinned = false;
+            renderApp();
+            showToast(t('group_post_success'), 'success');
+        }
+
+        async function uploadGroupPostMedia() {
+            if (state.groupPostMediaFiles.length === 0) return { mediaUrls: [], mediaUrl: null, mediaType: null, image: null };
+            try {
+                const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
+                if (userError) throw userError;
+                if (!user || user.id !== state.currentUser.id) throw new Error('You must be signed in to publish to the group.');
+                const mediaUrls = [];
+                let mediaType = null;
+                for (const file of state.groupPostMediaFiles) {
+                    const fileType = file.type;
+                    if (!fileType.startsWith('image/')) throw new TypeError('Only image files can be attached to a group post.');
+                    const safeName = file.name.split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g, '_');
+                    if (!safeName) throw new Error('The media filename is invalid.');
+                    const path = `${user.id}/group-posts/${Date.now()}_${mediaUrls.length}_${safeName}`;
+                    const { data, error } = await window.supabaseClient.storage.from('user-uploads').upload(path, file, { upsert: false, contentType: fileType });
+                    if (error) throw error;
+                    const { data: publicUrlData } = window.supabaseClient.storage.from('user-uploads').getPublicUrl(data.path);
+                    if (!publicUrlData?.publicUrl) throw new Error('Supabase did not return a public URL for the uploaded media.');
+                    mediaUrls.push(publicUrlData.publicUrl);
+                    mediaType = 'image';
+                }
+                const mediaUrl = mediaUrls.length > 1 ? `gallery:${JSON.stringify(mediaUrls)}` : mediaUrls[0] || null;
+                return { mediaUrls, mediaUrl, mediaType, image: mediaUrls[0] || null };
+            } catch (error) {
+                console.error('Failed to upload group post media:', error);
+                showToast(t('home_feed_action_error'), 'info');
+                return { mediaUrls: null, mediaUrl: null, mediaType: null, image: null };
+            }
+        }
+
+        function createGroupPost(group, groupId, text, projectId, roleKey, createdAt, image, mediaUrls, mediaUrl, mediaType, isOfficialUpdate, dispatchTitle, dispatchKind, dispatchPinned) {
+            createdAt = Date.now();
+            const post = {
                 id: `post_${createdAt}`,
                 authorId: state.currentUser.id,
                 author: state.currentUser.name,
@@ -18971,12 +19222,20 @@
                 authorHandle: String(state.currentUser.handle || '').replace(/^@/, ''),
                 text,
                 image,
+                mediaUrls,
+                mediaUrl,
+                mediaType,
                 projectId: state.projects.some(project => project.id === projectId) ? projectId : null,
                 comments: [],
                 date: t('group_now'),
                 dateKey: 'group_now',
-                createdAt
-            });
+                createdAt,
+                isOfficialUpdate,
+                dispatchTitle,
+                dispatchKind,
+                dispatchPinned
+            };
+            group.posts.unshift(post);
             state.profilePosts.unshift({
                 id: `profile_post_${createdAt}`,
                 type: 'post',
@@ -18987,6 +19246,9 @@
                 textEs: currentLang === 'es' ? text : '',
                 textEn: currentLang === 'en' ? text : '',
                 image,
+                mediaUrls,
+                mediaUrl,
+                mediaType,
                 dateTime: profilePostDateTime(),
                 createdAt,
                 likes: 0,
@@ -18996,10 +19258,6 @@
                 likedByCurrentUser: false,
                 groupId
             });
-            state.groupPostImageFile = null;
-            state.groupPostImagePreviewUrl = null;
-            renderApp();
-            showToast(t('group_post_success'), 'success');
         }
 
         function updateGroupPostCharacterCount(textarea) {
@@ -19015,31 +19273,131 @@
 
         function handleGroupPostImageChange(event) {
             const input = event.currentTarget;
-            const file = input.files[0];
-            if (!file) return;
-            if (!file.type.startsWith('image/')) {
-                input.value = '';
+            const files = Array.from(input.files);
+            if (!files.length) return;
+
+            const validFiles = files.filter(file => file.type.startsWith('image/'));
+            const invalidFiles = files.length - validFiles.length;
+            if (invalidFiles > 0) {
                 showToast(t('home_feed_media_type_error'), 'info');
-                return;
             }
-            if (state.groupPostImagePreviewUrl) URL.revokeObjectURL(state.groupPostImagePreviewUrl);
-            state.groupPostImageFile = file;
-            state.groupPostImagePreviewUrl = URL.createObjectURL(file);
-            const preview = document.getElementById('group-post-image-preview');
-            preview.className = 'relative mt-3 overflow-hidden rounded-xl border border-slate-200 sm:max-w-sm';
-            preview.innerHTML = `<button type="button" aria-label="${t('remove_photo')}" onclick="clearGroupPostImage()" class="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-3 py-1.5 text-xs font-bold text-white shadow-md transition-colors hover:bg-slate-900"><span aria-hidden="true">×</span>${t('remove_photo')}</button><img src="${escapeHTML(state.groupPostImagePreviewUrl)}" alt="${escapeHTML(t('home_feed_media_preview'))}" class="w-full max-h-80 rounded-xl bg-slate-50 object-contain">`;
+
+            const remainingSlots = 6 - state.groupPostMediaPreviewUrls.length;
+            const filesToAdd = validFiles.slice(0, remainingSlots);
+            const skippedCount = validFiles.length - filesToAdd.length;
+
+            if (skippedCount > 0) {
+                showToast(`${t('group_post_media_max_reached')}: ${skippedCount} ${t('group_post_media_skipped')}`, 'info');
+            }
+
+            for (const file of filesToAdd) {
+                const previewUrl = URL.createObjectURL(file);
+                state.groupPostMediaFiles.push(file);
+                state.groupPostMediaPreviewUrls.push(previewUrl);
+            }
+
+            input.value = '';
+            renderGroupPostMediaPreviewToDOM();
+            updateGroupPostAddMediaButton();
         }
 
-        function clearGroupPostImage() {
-            const input = document.getElementById('group-post-image-input');
-            if (input) input.value = '';
-            if (state.groupPostImagePreviewUrl) URL.revokeObjectURL(state.groupPostImagePreviewUrl);
-            state.groupPostImageFile = null;
-            state.groupPostImagePreviewUrl = null;
-            const preview = document.getElementById('group-post-image-preview');
-            if (preview) {
-                preview.innerHTML = '';
-                preview.className = '';
+        function removeGroupPostMedia(index) {
+            if (index < 0 || index >= state.groupPostMediaPreviewUrls.length) return;
+            URL.revokeObjectURL(state.groupPostMediaPreviewUrls[index]);
+            state.groupPostMediaFiles.splice(index, 1);
+            state.groupPostMediaPreviewUrls.splice(index, 1);
+            renderGroupPostMediaPreviewToDOM();
+            updateGroupPostAddMediaButton();
+        }
+
+        function clearAllGroupPostMedia() {
+            for (const url of state.groupPostMediaPreviewUrls) {
+                URL.revokeObjectURL(url);
+            }
+            state.groupPostMediaFiles = [];
+            state.groupPostMediaPreviewUrls = [];
+            renderGroupPostMediaPreviewToDOM();
+            updateGroupPostAddMediaButton();
+        }
+
+        function renderGroupPostMediaPreviewToDOM() {
+            const container = document.getElementById('group-post-media-preview');
+            if (!container) return;
+            container.innerHTML = renderGroupPostMediaPreview();
+        }
+
+        function updateGroupPostAddMediaButton() {
+            const label = document.querySelector('label[for="group-post-image-input"]');
+            if (!label) return;
+            if (state.groupPostMediaPreviewUrls.length >= 6) {
+                label.style.display = 'none';
+            } else {
+                label.style.display = '';
+                const count = state.groupPostMediaPreviewUrls.length;
+                label.innerHTML = `<i class="fa-regular fa-image" aria-hidden="true"></i>${t('home_feed_add_media')}${count > 0 ? ` (${count}/6)` : ''}`;
+            }
+        }
+
+        function canPostOfficialUpdate(groupId) {
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return false;
+            const membership = group.memberships?.find(m => m.userId === state.currentUser.id);
+            const isOwner = group.creatorId === state.currentUser.id;
+            const isAdmin = membership && ['owner', 'admin', 'moderator'].includes(membership.role);
+            return isOwner || isAdmin;
+        }
+
+        function getUserGroupRole(groupId) {
+            const group = state.groups.find(g => g.id === groupId);
+            if (!group) return null;
+            const membership = group.memberships?.find(m => m.userId === state.currentUser.id);
+            if (group.creatorId === state.currentUser.id) return 'owner';
+            return membership?.role || null;
+        }
+
+        function renderOfficialDispatchFields() {
+            return `
+                <div class="mt-3 pt-3 border-t border-slate-200 sm:col-span-2" id="official-dispatch-fields-container">
+                    <label class="block text-xs font-bold text-slate-700 mb-2">${t('group_post_type_feed')} / ${t('group_post_type_official')}</label>
+                    <select id="group-post-type" name="postType" onchange="handleGroupPostTypeChange(this)" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+                        <option value="feed" ${state.groupPostType === 'feed' ? 'selected' : ''}>${t('group_post_type_feed')}</option>
+                        <option value="official" ${state.groupPostType === 'official' ? 'selected' : ''}>${t('group_post_type_official')}</option>
+                    </select>
+                    <div id="group-official-dispatch-fields" class="mt-3 space-y-3" style="display: ${state.groupPostType === 'official' ? 'block' : 'none'};">
+                        <div>
+                            <label for="group-dispatch-title" class="block text-xs font-bold text-slate-700 mb-1">${t('group_dispatch_title_label')}</label>
+                            <input type="text" id="group-dispatch-title" name="dispatchTitle" maxlength="100" placeholder="${t('group_dispatch_title_placeholder')}" value="${escapeHTML(state.groupPostDispatchTitle)}" oninput="state.groupPostDispatchTitle = this.value" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="group-dispatch-kind" class="block text-xs font-bold text-slate-700 mb-1">${t('group_dispatch_kind_label')}</label>
+                                <select id="group-dispatch-kind" name="dispatchKind" onchange="state.groupPostDispatchKind = this.value" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+                                    <option value="announcement" ${state.groupPostDispatchKind === 'announcement' ? 'selected' : ''}>${t('group_dispatch_kind_announcement')}</option>
+                                    <option value="progress" ${state.groupPostDispatchKind === 'progress' ? 'selected' : ''}>${t('group_dispatch_kind_progress')}</option>
+                                    <option value="milestone" ${state.groupPostDispatchKind === 'milestone' ? 'selected' : ''}>${t('group_dispatch_kind_milestone')}</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" id="group-dispatch-pinned" name="dispatchPinned" ${state.groupPostDispatchPinned ? 'checked' : ''} onchange="state.groupPostDispatchPinned = this.checked" class="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
+                                <label for="group-dispatch-pinned" class="text-xs font-medium text-slate-700 cursor-pointer">${t('group_dispatch_pin_label')}</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleGroupPostTypeChange(select) {
+            state.groupPostType = select.value;
+            const fieldsContainer = document.getElementById('group-official-dispatch-fields');
+            if (fieldsContainer) {
+                fieldsContainer.style.display = state.groupPostType === 'official' ? 'block' : 'none';
+            }
+            // Reset dispatch fields when switching to feed post
+            if (state.groupPostType === 'feed') {
+                state.groupPostDispatchTitle = '';
+                state.groupPostDispatchKind = 'announcement';
+                state.groupPostDispatchPinned = false;
             }
         }
 
@@ -20100,6 +20458,47 @@
                 showToast(t('leader_profile_unavailable'), 'info');
             });
         }
+
+        // Official Updates / Impact Dispatches functions
+        function openGroupImpactLog(groupId) {
+            state.groupImpactLogGroupId = groupId;
+            state.groupImpactLogFilter = 'all';
+            state.groupImpactLogModalOpen = true;
+            renderGroupImpactLogModal();
+        }
+
+        function closeGroupImpactLog() {
+            state.groupImpactLogModalOpen = false;
+            state.groupImpactLogGroupId = null;
+            state.groupImpactLogLightboxImages = [];
+            state.groupImpactLogLightboxIndex = 0;
+            renderApp();
+        }
+
+        function setGroupImpactLogFilter(filter) {
+            state.groupImpactLogFilter = filter;
+            renderGroupImpactLogModal();
+        }
+
+        function getDispatchKindBgClass(kind) {
+            switch (kind) {
+                case 'announcement': return 'bg-blue-100 dark:bg-blue-900/30';
+                case 'progress': return 'bg-emerald-100 dark:bg-emerald-900/30';
+                case 'milestone': return 'bg-purple-100 dark:bg-purple-900/30';
+                default: return 'bg-amber-100 dark:bg-amber-900/30';
+            }
+        }
+
+        function getDispatchKindTextClass(kind) {
+            switch (kind) {
+                case 'announcement': return 'text-blue-700 dark:text-blue-300';
+                case 'progress': return 'text-emerald-700 dark:text-emerald-300';
+                case 'milestone': return 'text-purple-700 dark:text-purple-300';
+                default: return 'text-amber-700 dark:text-amber-300';
+            }
+        }
+
+        // renderGroupImpactLogModal and lightbox functions are defined below
 
         function closeDiscoverEntityDetails() {
             activeDiscoverEntity = null;
@@ -21760,6 +22159,17 @@
                 }
             ];
         }
+
+        // renderGroupImpactLogModal and lightbox functions
+
+        function renderGroupImpactLogModal() {
+            console.log('renderGroupImpactLogModal called');
+        }
+
+        function openGroupImpactLogLightbox(images, index) { state.groupImpactLogLightboxImages = images; state.groupImpactLogLightboxIndex = index; renderGroupImpactLogLightbox(); }
+        function closeGroupImpactLogLightbox() { state.groupImpactLogLightboxImages = []; state.groupImpactLogLightboxIndex = 0; renderGroupImpactLogModal(); }
+        function navigateGroupImpactLogLightbox(direction) { const newIndex = state.groupImpactLogLightboxIndex + direction; if (newIndex >= 0 && newIndex < state.groupImpactLogLightboxImages.length) { state.groupImpactLogLightboxIndex = newIndex; renderGroupImpactLogLightbox(); } }
+        function renderGroupImpactLogLightbox() { if (state.groupImpactLogLightboxImages.length === 0) return; const currentImage = state.groupImpactLogLightboxImages[state.groupImpactLogLightboxIndex]; const container = document.getElementById('modal-container'); if (!container) return; const lightboxHtml = `\n<div class="fixed inset-0 z-[200] flex items-center justify-center overflow-hidden bg-slate-950/95 p-4 backdrop-blur-sm" role="presentation" onclick="if(event.target === event.currentTarget) closeGroupImpactLogLightbox()" aria-hidden="true">\n  <div class="relative max-h-[90vh] max-w-[90vw]">\n    <button type="button" onclick="closeGroupImpactLogLightbox()" class="absolute -top-12 right-0 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-slate-800/50 text-white backdrop-blur-sm hover:bg-slate-800 transition-colors" aria-label="${t('close')}"><i class="fa-solid fa-xmark text-lg"></i></button>\n    ${state.groupImpactLogLightboxImages.length > 1 ? `\n      <button type="button" onclick="navigateGroupImpactLogLightbox(-1)" class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-12 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-slate-800/50 text-white backdrop-blur-sm hover:bg-slate-800 transition-colors" aria-label="Previous"><i class="fa-solid fa-chevron-left text-xl"></i></button>\n      <button type="button" onclick="navigateGroupImpactLogLightbox(1)" class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-12 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-slate-800/50 text-white backdrop-blur-sm hover:bg-slate-800 transition-colors" aria-label="Next"><i class="fa-solid fa-chevron-right text-xl"></i></button>\n    ` : ''}\n    <img src="${escapeHTML(currentImage)}" alt="${t('home_feed_media_preview')} ${state.groupImpactLogLightboxIndex + 1} / ${state.groupImpactLogLightboxImages.length}" class="max-h-[85vh] max-w-[85vw] object-contain rounded-xl shadow-floating">\n    <p class="mt-3 text-center text-sm text-slate-300">${state.groupImpactLogLightboxIndex + 1} / ${state.groupImpactLogLightboxImages.length}</p>\n  </div>\n</div>\n`; container.insertAdjacentHTML('beforeend', lightboxHtml); }
 
         function openProjectDetail(projectId, trigger) {
             const projectAliases = {
