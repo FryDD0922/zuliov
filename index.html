@@ -16519,8 +16519,8 @@
             toggleGroupMembership(group.id);
         }
 
-        function renderGroupsPage(canvas) {
-            loadSupabaseGroups();
+        async function renderGroupsPage(canvas) {
+            await loadSupabaseGroups();
             ensureGroupHandles();
             const group = state.groups.find(item => item.id === state.activeGroupId);
             if (group) {
@@ -18239,32 +18239,56 @@
             showToast(t(approved ? 'group_request_approved' : 'group_request_rejected'), approved ? 'success' : 'info');
         }
 
-        function toggleGroupMembership(groupId) {
+        async function toggleGroupMembership(groupId) {
             const group = state.groups.find(item => item.id === groupId);
             if (!group) return;
-            const existingGroupIds = getProfileGroups().map(item => item.id);
-            group.joined = !group.joined;
-            group.members = Math.max(0, group.members + (group.joined ? 1 : -1));
-            const groupIds = group.joined
-                ? [...new Set([...existingGroupIds, groupId])]
-                : existingGroupIds.filter(id => id !== groupId);
-            const managedGroupIds = state.currentUser.managedGroupIds || [];
-            state.currentUser.groupIds = groupIds;
+            if (!state.currentUser) return;
             try {
-                localStorage.setItem(`zuliov-profile-membership-${state.currentUser.id}`, JSON.stringify({
-                    groupIds,
-                    managedGroupIds
-                }));
+                const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
+                if (userError) throw userError;
+                if (!user || user.id !== state.currentUser.id) throw new Error('The authenticated user does not match the active profile.');
+                const joining = !group.joined;
+                const result = joining
+                    ? await window.supabaseClient.from('group_members').insert({
+                        group_id: groupId,
+                        user_id: user.id,
+                        role: 'member',
+                        status: 'active'
+                    })
+                    : await window.supabaseClient.from('group_members').delete().eq('group_id', groupId).eq('user_id', user.id);
+                if (result.error) throw result.error;
+                const existingGroupIds = getProfileGroups().map(item => item.id);
+                group.joined = !group.joined;
+                group.members = Math.max(0, group.members + (group.joined ? 1 : -1));
+                const groupIds = group.joined
+                    ? [...new Set([...existingGroupIds, groupId])]
+                    : existingGroupIds.filter(id => id !== groupId);
+                const managedGroupIds = state.currentUser.managedGroupIds || [];
+                state.currentUser.groupIds = groupIds;
+                try {
+                    localStorage.setItem(`zuliov-profile-membership-${state.currentUser.id}`, JSON.stringify({
+                        groupIds,
+                        managedGroupIds
+                    }));
+                } catch (error) {
+                    console.error('Unable to save profile group membership.', error);
+                    showToast(t('home_feed_membership_save_error'), 'info');
+                }
+                renderApp();
+                showToast(
+                    (group.joined ? t('group_joined_toast') : t('group_left_toast'))
+                        .replace('{group}', groupText(group, 'name')),
+                    group.joined ? 'success' : 'info'
+                );
             } catch (error) {
-                console.error('Unable to save profile group membership.', error);
-                showToast(t('home_feed_membership_save_error'), 'info');
+                console.error('Unable to update group membership in Supabase.', {
+                    message: error?.message,
+                    details: error?.details,
+                    hint: error?.hint,
+                    error
+                });
+                showToast(currentLang === 'es' ? 'No se pudo actualizar la membresía del grupo.' : 'Could not update group membership.', 'info');
             }
-            renderApp();
-            showToast(
-                (group.joined ? t('group_joined_toast') : t('group_left_toast'))
-                    .replace('{group}', groupText(group, 'name')),
-                group.joined ? 'success' : 'info'
-            );
         }
 
         async function openGroupAllianceRequestModal(groupId) {
@@ -18507,6 +18531,30 @@
                         eventPosts: []
                     });
                 });
+                // Hydrate the current user's followed/joined groups from Supabase group_members.
+                // Guests (loadUserId === null) skip this user-specific query cleanly without throwing.
+                if (loadUserId) {
+                    try {
+                        const { data: memberRows, error: memberError } = await window.supabaseClient
+                            .from('group_members')
+                            .select('group_id, user_id, role, status')
+                            .eq('user_id', loadUserId)
+                            .eq('status', 'active');
+                        if (memberError) throw memberError;
+                        const joinedGroupIds = new Set((memberRows || []).map(row => row.group_id).filter(Boolean));
+                        joinedGroupIds.forEach(groupId => {
+                            const group = state.groups.find(item => item.id === groupId);
+                            if (group) {
+                                group.joined = true;
+                            }
+                        });
+                        if (state.currentUser?.id === loadUserId) {
+                            state.currentUser.groupIds = [...new Set([...(state.currentUser.groupIds || []), ...joinedGroupIds])];
+                        }
+                    } catch (error) {
+                        console.error('Unable to load group memberships for the current user.', error);
+                    }
+                }
                 supabaseGroupsLoaded = true;
                 supabaseGroupsUserId = loadUserId;
                 supabaseGroupsLoading = false;
