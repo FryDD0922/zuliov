@@ -424,7 +424,7 @@
             const { data, error } = await window.supabaseClient.storage
                 .from('user-uploads')
                 .createSignedUrl(path, PROFILE_MEDIA_URL_EXPIRY_SECONDS);
-            if (error) throw error;
+            if (error) { console.warn('Unable to load groups:', error.message || error); }
             return data.signedUrl;
         }
 
@@ -994,7 +994,7 @@
                 project_country_venezuela: "Venezuela",
                 project_country_laos: "Laos",
                 project_location_worldwide: "Global",
-                nav_categories: "DESCUBRIR",
+                nav_categories: "ORGANIZACIONES",
                 community_category_civic_movement: "Movimientos cívicos",
                 community_category_nonprofit_organization: "ONGs y fundaciones",
                 community_category_orphanages_child_care: "Orfanatos y atención infantil",
@@ -1232,7 +1232,7 @@
                 register_success_individual: "¡Tu cuenta está lista! Bienvenido a Zuliov.",
                 register_success_ngo: "¡Tu cuenta de organización está lista! Bienvenido a Zuliov.",
                 ngo_directory_eyebrow: "Organizaciones registradas",
-                ngo_directory_title: "Descubrir",
+                ngo_directory_title: "Organizaciones",
                 ngo_directory_description: "Conoce movimientos cívicos, ONG, orfanatos, escuelas, redes de voluntariado y empresas sociales que generan un impacto real.",
                 ngo_directory_verified: "Auditada y verificada",
                 ngo_view_profile: "Ver Perfil de la Organización",
@@ -1253,7 +1253,8 @@
                 landing_hero_note: "Personas y comunidades, creando algo en común.",
                 landing_scroll: "Descubre el ecosistema Zuliov",
                 landing_hero_communities: "Explorar comunidades",
-                landing_hero_projects: "Descubrir proyectos",
+                landing_hero_projects: "Descubrir Proyectos",
+                landing_hero_organizations: "Descubrir Organizaciones",
                 landing_hero_card_label: "Red comunitaria",
                 landing_hero_card_place: "Kitui, Kenia · Liderada localmente",
                 landing_hero_card_members: "Personas conectadas por una causa común",
@@ -1265,7 +1266,7 @@
                 landing_vision_label: "02 — La visión de Zuliov",
                 landing_vision_title: "Un ecosistema abierto, donde cada comunidad cuenta.",
                 landing_vision_copy: "Las comunidades informales y las personas tienen el mismo lugar que las ONG registradas. Zuliov ayuda a descubrir, conectar y colaborar, sin importar cómo comenzó una iniciativa.",
-                landing_discover_title: "Descubrir comunidades e iniciativas",
+                landing_discover_title: "Organizaciones comunidades e iniciativas",
                 landing_discover_copy: "Encuentra personas, grupos, organizaciones e iniciativas que comparten tus intereses y causas.",
                 landing_follow_title: "Crear conexiones significativas",
                 landing_follow_copy: "Conoce a quienes impulsan cada iniciativa, conversa, sigue su actividad y encuentra puntos en común.",
@@ -2247,7 +2248,7 @@
                 project_country_venezuela: "Venezuela",
                 project_country_laos: "Laos",
                 project_location_worldwide: "Worldwide",
-                nav_categories: "DISCOVER",
+                nav_categories: "Organizations",
                 community_category_civic_movement: "Civic Movements",
                 community_category_nonprofit_organization: "Nonprofit Organizations",
                 community_category_orphanages_child_care: "Orphanages & Child Care",
@@ -2485,7 +2486,7 @@
                 register_success_individual: "Your account is ready! Welcome to Zuliov.",
                 register_success_ngo: "Your organization account is ready! Welcome to Zuliov.",
                 ngo_directory_eyebrow: "Registered organizations",
-                ngo_directory_title: "Discover",
+                ngo_directory_title: "Organizations",
                 ngo_directory_description: "Meet civic movements, NGOs, orphanages, schools, volunteer networks, and social enterprises driving real impact.",
                 ngo_directory_verified: "Audited & verified",
                 ngo_view_profile: "View Organization Profile",
@@ -2504,9 +2505,10 @@
                 landing_hero_title: "Where communities connect and possibilities grow.",
                 landing_hero_copy: "Zuliov brings people, communities, nonprofits, and organizations together to discover shared interests, build meaningful connections, and create collaborations that make a difference.",
                 landing_hero_note: "People and communities, creating something together.",
-                landing_scroll: "Discover the Zuliov ecosystem",
+                landing_scroll: "Explore the Zuliov ecosystem",
                 landing_hero_communities: "Explore Communities",
                 landing_hero_projects: "Discover Projects",
+                landing_hero_organizations: "Discover Organizations",
                 landing_hero_card_label: "Community network",
                 landing_hero_card_place: "Kitui, Kenya · Locally led",
                 landing_hero_card_members: "People connected by a shared cause",
@@ -2518,7 +2520,7 @@
                 landing_vision_label: "02 — The Zuliov vision",
                 landing_vision_title: "An open ecosystem where every community matters.",
                 landing_vision_copy: "Informal communities and individuals have the same place as registered nonprofits. Zuliov makes it easier to discover, connect, and collaborate, whatever the starting point.",
-                landing_discover_title: "Discover communities & initiatives",
+                landing_discover_title: "Organizations communities & initiatives",
                 landing_discover_copy: "Find people, groups, organizations, and initiatives that share your interests and causes.",
                 landing_follow_title: "Build meaningful connections",
                 landing_follow_copy: "Meet the people behind each initiative, connect, follow their work, and find common ground.",
@@ -3943,7 +3945,7 @@
                     country: 'ke',
                     status: 'Active',
                     creatorId: 'sarah-donor',
-                    creatorName: 'Sarah Miller',
+                    creatorName: 'Guest',
                     creatorAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400'
                 },
                 {
@@ -4247,21 +4249,8 @@
             activeProfileNetworkModal: null,
             profileNetworkFollowing: {},
             socialLinksDraft: null,
-            currentUser: {
-                id: 'sarah_donor_102',
-                name: 'Sarah Miller',
-                handle: '@sarahmiller',
-                role: 'donor',
-                avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
-                coverImage: 'assets/baner',
-                coverPositionY: 50,
-                email: 'sarah.miller@zuliov-impact.org',
-                location: 'San Francisco, CA',
-                joinedDate: 'Member since Jan 2024',
-                bio: 'Impact Investor & Philanthropic Advisor focusing on clean water technology and verifiable ESG compliance in East Africa.',
-                groupIds: ['group_cleanwater_community_network', 'group_education', 'group_childhood', 'group_volunteers_latam'],
-                managedGroupIds: ['group_cleanwater_community_network', 'group_childhood']
-            },
+            currentUser: null,
+            // Sarah Miller demo user removed — state.currentUser starts null for real Supabase auth
             registeredUsers: [],
 
             commentHistory: [
@@ -4342,7 +4331,7 @@
                     likedByCurrentUser: false,
                     groupId: 'group_cleanwater_community_network',
                     repostedPost: {
-                        author: 'Sarah Miller',
+                        author: 'Guest',
                         handle: '@sarahmiller',
                         avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
                         dateTime: '20 ene 2026 · 09:15',
@@ -4530,7 +4519,7 @@
                 {
                     id: 'group_cleanwater_community_network',
                     name: 'CleanWater Community Network',
-                    description: 'A community led by Sarah Miller to connect supporters and share verified clean water impact across East Africa.',
+                    description: 'A community to connect supporters and share verified clean water impact across East Africa.',
                     handle: '@cleanwater',
                     country: 'KE',
                     category: 'Clean Water',
@@ -4716,7 +4705,7 @@
                             likedAt: Date.UTC(2026, 0, 20, 17, 15),
                             comments: [{
                                 id: 'history_comment_seed_1',
-                                author: 'Sarah Miller',
+                                author: 'Guest',
                                 authorId: 'sarah_donor_102',
                                 text: 'Me alegra ver el progreso del proyecto y la participación de la comunidad.',
                                 createdAt: Date.UTC(2026, 0, 20, 17, 15)
@@ -5006,6 +4995,7 @@
             managedGroupIds: []
         };
         state.currentUser = null;
+        let savedUserEventIds = [];
 
         function isDemoAccount() {
             return isAuthenticated && state.currentUser?.email?.toLowerCase() === DEMO_ACCOUNT_EMAIL;
@@ -5681,8 +5671,10 @@
             }
         }
 
-        const storedUserEventLists = loadUserEventLists(demoFixtures.currentUser.id);
-        let savedUserEventIds = storedUserEventLists.savedEventIds;
+        const storedUserEventLists = state.currentUser
+            ? loadUserEventLists(state.currentUser.id)
+            : { registeredEventIds: [], savedEventIds: [] };
+        savedUserEventIds = storedUserEventLists.savedEventIds || [];
 
         function persistUserEventLists() {
             const registeredEventIds = state.groups.flatMap(group => group.upcomingEvents || [])
@@ -5753,7 +5745,7 @@
                     <button onclick="navigateTo('home')" data-screen="home" class="nav-link text-slate-600 hover:text-slate-900 font-medium text-xs uppercase tracking-wider transition-colors" id="nav-home">COMMUNITY FEED</button>
                     <button onclick="navigateTo('groups')" data-screen="groups" class="nav-link text-slate-600 hover:text-slate-900 font-medium text-xs uppercase tracking-wider transition-colors" id="nav-groups">GRUPOS</button>
                     <button onclick="navigateTo('browse')" data-screen="browse" class="nav-link text-slate-600 hover:text-slate-900 font-medium text-xs tracking-wider transition-colors" id="nav-browse">Projects &amp; Events</button>
-                    <button onclick="navigateTo('ngo-directory')" data-screen="ngo-directory" class="nav-link text-slate-600 hover:text-slate-900 font-medium text-xs uppercase tracking-wider transition-colors" id="nav-ngo-directory">DISCOVER</button>
+                    <button onclick="navigateTo('ngo-directory')" data-screen="ngo-directory" class="nav-link text-slate-600 hover:text-slate-900 font-medium text-xs uppercase tracking-wider transition-colors" id="nav-ngo-directory">ORGANIZATIONS</button>
                 </nav>
 
                 <!-- Language Switcher & User Profile Menu -->
@@ -5783,8 +5775,8 @@
                             <span id="header-avatar-container" class="h-8 w-8 rounded-full ring-2 ring-slate-200 overflow-hidden bg-primary-100 flex items-center justify-center font-bold text-xs text-primary-700">
                             </span>
                             <span class="hidden sm:block text-left">
-                                <span id="header-name" class="block text-xs font-semibold text-slate-900 leading-none">Sarah Miller</span>
-                                <span id="header-role" class="block text-[10px] text-slate-500 font-mono mt-0.5 capitalize">Donor</span>
+                                <span id="header-name" class="block text-xs font-semibold text-slate-900 leading-none">Guest</span>
+                                <span id="header-role" class="block text-[10px] text-slate-500 font-mono mt-0.5 capitalize">Guest</span>
                             </span>
                         </button>
                         <div id="header-guest-menu" role="menu" aria-labelledby="header-profile" class="hidden absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg animate-dropdown-in">
@@ -5870,7 +5862,7 @@
                 <button type="button" onclick="navigateTo('home')" data-screen="home" class="nav-link block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold uppercase tracking-wide text-slate-600 transition-colors hover:bg-slate-100" id="mobile-nav-home">COMMUNITY FEED</button>
                 <button type="button" onclick="navigateTo('groups')" data-screen="groups" class="nav-link block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold uppercase tracking-wide text-slate-600 transition-colors hover:bg-slate-100" id="mobile-nav-groups">GROUPS</button>
                 <button type="button" onclick="navigateTo('browse')" data-screen="browse" class="nav-link block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold tracking-wide text-slate-600 transition-colors hover:bg-slate-100" id="mobile-nav-browse">Projects &amp; Events</button>
-                <button type="button" onclick="navigateTo('ngo-directory')" data-screen="ngo-directory" class="nav-link block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold uppercase tracking-wide text-slate-600 transition-colors hover:bg-slate-100" id="mobile-nav-ngo-directory">DISCOVER</button>
+                <button type="button" onclick="navigateTo('ngo-directory')" data-screen="ngo-directory" class="nav-link block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold uppercase tracking-wide text-slate-600 transition-colors hover:bg-slate-100" id="mobile-nav-ngo-directory">ORGANIZATIONS</button>
                 <div class="flex items-center justify-between border-t border-slate-200/80 px-3 pt-3">
                     <span id="mobile-language-label" class="text-xs font-semibold text-slate-500">Language</span>
                     <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-mono font-bold">
@@ -5884,7 +5876,7 @@
                         </span>
                         <span>
                             <span id="mobile-profile-label" class="block text-xs font-semibold text-slate-500">User profile</span>
-                            <span id="mobile-profile-name" class="block text-sm font-bold text-slate-900">Sarah Miller</span>
+                            <span id="mobile-profile-name" class="block text-sm font-bold text-slate-900">Guest</span>
                         </span>
                     </button>
                     <div id="mobile-profile-menu" role="menu" aria-labelledby="mobile-profile-trigger" class="hidden absolute left-3 right-3 top-full z-50 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg animate-dropdown-in">
@@ -6048,7 +6040,7 @@
     <main id="app-canvas" class="flex-grow">
     </main>
 
-    <div class="fixed bottom-6 left-6 z-40 max-w-xs sm:max-w-sm" id="sim-controller">
+    <div class="fixed bottom-6 left-6 z-40 max-w-xs sm:max-w-sm" id="sim-controller" style="display: none;">
         <div class="hidden bg-slate-900 text-white rounded-2xl shadow-floating border border-slate-800 p-4 backdrop-blur-glass" id="sim-controller-panel">
             <div class="flex items-center justify-between mb-2 border-b border-slate-800 pb-2">
                 <div class="flex items-center space-x-2">
@@ -9988,8 +9980,8 @@
                             </div>
                         </div>
                         <form id="register-otp-form" class="space-y-4 rounded-b-3xl px-6 py-6 sm:px-8" onsubmit="verifyRegistrationOtp(event)">
-                            <label class="block text-xs font-semibold text-slate-700">${currentLang === 'es' ? 'Código de 6 dígitos' : '6-digit code'}
-                                <input class="${fieldClass}" type="text" name="token" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+                            <label class="block text-xs font-semibold text-slate-700">${currentLang === 'es' ? 'Código de 8 dígitos' : '8-digit code'}
+                                <input class="${fieldClass}" type="text" name="token" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" required>
                             </label>
                             ${registrationOtpError ? `<p role="alert" class="text-xs text-rose-600">${escapeHTML(registrationOtpError)}</p>` : ''}
                             <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/20 transition hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
@@ -10005,10 +9997,10 @@
         async function verifyRegistrationOtp(event) {
             event.preventDefault();
             const token = String(new FormData(event.currentTarget).get('token') || '').trim();
-            if (!/^\d{6}$/.test(token)) {
+            if (!/^\d{8}$/.test(token)) {
                 registrationOtpError = currentLang === 'es'
-                    ? 'Introduce un código válido de 6 dígitos.'
-                    : 'Enter a valid 6-digit code.';
+                    ? 'Introduce un código válido de 8 dígitos.'
+                    : 'Enter a valid 8-digit code.';
                 renderRegisterModal();
                 return;
             }
@@ -10892,8 +10884,12 @@
             if (submitButton) submitButton.disabled = true;
             try {
                 const { data: authData, error: authError } = await window.supabaseClient.auth.getUser();
-                if (authError) throw authError;
-                const user = authData.user;
+                let user = null;
+                if (authError) {
+                    console.warn('Unable to get auth user for Discover load.', authError);
+                } else {
+                    user = authData.user;
+                }
                 if (!user?.id) throw new Error('You must be signed in to send a connection request.');
                 if (user.id === profileId) throw new Error('You cannot connect to your own account.');
 
@@ -10977,7 +10973,7 @@
             const profiles = {
                 donor: {
                     id: 'sarah_donor_102',
-                    name: 'Sarah Miller',
+                    name: 'Guest',
                     role: 'donor',
                     avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
                     coverImage: 'assets/baner',
@@ -11003,7 +10999,7 @@
                 },
                 admin: {
                     id: 'sarah_donor_102',
-                    name: 'Sarah Miller',
+                    name: 'Guest',
                     role: 'admin',
                     avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
                     coverImage: 'assets/baner',
@@ -13265,7 +13261,7 @@
             }
 
             const projectCreators = {
-                proj_water_well: { id: 'sarah-donor', name: 'Sarah Miller', avatar: state.currentUser.avatar },
+                proj_water_well: { id: 'sarah-donor', name: 'Guest', avatar: state.currentUser.avatar },
                 proj_solar_pump: { id: 'daniel-okafor', name: 'Daniel Okafor', avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=120' },
                 proj_school_sanitation: { id: 'elena-gomez', name: 'Elena Gómez', avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120' }
             };
@@ -13280,7 +13276,7 @@
             };
             return type === 'project'
                 ? (projectCreators[item?.id] || projectCreators.proj_water_well)
-                : (eventCreators[item?.id] || { id: 'sarah-donor', name: 'Sarah Miller', avatar: state.currentUser.avatar });
+                : (eventCreators[item?.id] || { id: 'sarah-donor', name: 'Guest', avatar: state.currentUser?.avatar });
         }
 
         function renderCreatorBadge(item, type, eventGroup = null) {
@@ -16273,11 +16269,11 @@
                     id: group.id,
                     handle: normalizeGroupHandle(group.handle || groupText(group, 'name'))
                 })),
-                {
+                ...(state.currentUser ? [{
                     type: 'profile',
                     id: state.currentUser.id,
                     handle: normalizeGroupHandle(state.currentUser.handle || state.currentUser.name)
-                },
+                }] : []),
                 ...(state.registeredUsers || []).map(user => ({
                     type: 'profile',
                     id: user.id,
@@ -18436,8 +18432,9 @@
                 const { data, error } = await window.supabaseClient
                     .from('groups')
                     .select('id, creator_id, organization_id, is_official, name, handle, description, category, country, privacy, is_hidden, avatar_url, cover_url, channels, status, created_at');
-                if (error) throw error;
-                if (loadUserId !== (state.currentUser?.id || null)) return;
+                if (error) { console.warn('loadSupabaseGroups error:', error); data = data || []; }
+                // Guests can view public groups; only require auth for mutating actions
+                // if (loadUserId !== (state.currentUser?.id || null)) return;
 
                 data.forEach(row => {
                     const isCurrentUserCreator = Boolean(loadUserId && row.creator_id === loadUserId);
@@ -20111,8 +20108,12 @@
             supabaseDiscoverLoadError = null;
             supabaseDiscoverLoadPromise = (async () => {
                 const { data: authData, error: authError } = await window.supabaseClient.auth.getUser();
-                if (authError) throw authError;
-                const user = authData.user;
+                let user = null;
+                if (authError) {
+                    console.warn('Unable to get auth user for Discover load.', authError);
+                } else {
+                    user = authData.user;
+                }
                 if (supabaseDiscoverLoaded && !force && supabaseDiscoverUserId === (user?.id || null)) return;
                 let profilesQuery = window.supabaseClient.from('profiles')
                     .select('id, first_name, last_name, username, avatar_url, bio, location, social_links');
@@ -20175,6 +20176,7 @@
                 console.error('Unable to load Discover entities from Supabase.', error);
                 throw error;
             }).finally(() => {
+                supabaseDiscoverLoaded = true;
                 supabaseDiscoverLoading = false;
                 supabaseDiscoverLoadPromise = null;
                 refreshSuggestedConnectionsViews();
@@ -20305,7 +20307,7 @@
                             <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600">${t('ngo_directory_description')}</p>
                             <p class="mt-2 text-xs font-mono font-semibold text-slate-500">${supabaseDiscoverLoading ? (currentLang === 'es' ? 'Cargando…' : 'Loading…') : countLabel}</p>
                         </header>
-                        <nav aria-label="${currentLang === 'es' ? 'Categorías de Discover' : 'Discover categories'}" class="mb-5 flex flex-wrap gap-2">
+<nav aria-label="${currentLang === 'es' ? 'Categorías de Organizaciones' : 'Organizations categories'}" class="mb-5 flex flex-wrap gap-2">
                             ${kindTabs.map(tab => `<button type="button" aria-pressed="${selectedDiscoverKind === tab.key}" onclick="setDiscoverKind('${tab.key}')" class="rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${selectedDiscoverKind === tab.key ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700'}">${tab.label}</button>`).join('')}
                         </nav>
                         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -21740,7 +21742,7 @@
             const creatorName = String(content.creatorName || content.author || content.name || '').trim().toLocaleLowerCase();
             return creatorId === state.currentUser.id
                 || Boolean(creatorName && creatorName === String(state.currentUser.name || '').trim().toLocaleLowerCase())
-                || (creatorId === 'sarah-donor' && state.currentUser.name === 'Sarah Miller');
+                || (creatorId === 'sarah-donor' && String(state.currentUser?.name || '').trim().toLocaleLowerCase() === 'sarah-donor');
         }
 
         function isCurrentAccountGroup(group) {
@@ -23800,6 +23802,9 @@
                                     </button>
                                     <button onclick="navigateTo('browse')" class="inline-flex items-center gap-2 px-3 py-3 text-sm font-semibold text-[#102b40] transition hover:text-emerald-800">
                                         ${t('landing_hero_projects')} <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                    </button>
+                                    <button onclick="navigateTo('ngo-directory')" class="inline-flex items-center gap-2 px-3 py-3 text-sm font-semibold text-[#102b40] transition hover:text-emerald-800">
+                                        ${t('landing_hero_organizations')} <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                                     </button>
                                 </div>
                                 <p class="mt-10 flex items-center gap-2 text-xs font-medium text-slate-500">
