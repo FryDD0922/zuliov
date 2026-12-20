@@ -512,6 +512,13 @@
             } else {
                 state.currentUser = personalProfile;
             }
+            if (profile.username) {
+                try {
+                    localStorage.setItem(`zuliov-profile-handle:${user?.id || profile.id}`, profile.username);
+                } catch (error) {
+                    console.error('Unable to cache the profile handle.', error);
+                }
+            }
         }
 
         async function syncProfileAuthMetadata(metadata) {
@@ -23051,6 +23058,7 @@
                     .map(report => `${report.target_type}:${report.target_id}`);
 
                 applyAuthenticatedProfileToState(profile, authUser);
+                loadCurrentProfileHandle();
                 const personalProfile = state.personalUser || state.currentUser;
                 personalProfile.avatar = await refreshProfileMediaUrl(personalProfile.avatar) || null;
                 personalProfile.coverImage = await refreshProfileMediaUrl(personalProfile.coverImage) || null;
@@ -23073,7 +23081,6 @@
 
         function renderProfilePage(canvas) {
             loadAuthenticatedProfile();
-            loadCurrentProfileHandle();
             const user = state.currentUser;
             if (isAuthenticated && !isDemoAccount()) loadSupabaseProfilePosts(user.id);
             const initials = user.name.split(' ').map(n => n[0]).join('');
@@ -25511,6 +25518,7 @@
 
         function openProfileEditModal() {
             const fullName = state.currentUser.name || '';
+            const currentHandle = (state.currentUser?.handle || '').replace(/^@/, '');
             document.getElementById('modal-container').innerHTML = `
                 <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="profile-edit-title">
                     <button type="button" onclick="closeModal()" aria-label="${t('close')}" class="fixed inset-0 bg-slate-950/70"></button>
@@ -25522,6 +25530,12 @@
                             <div>
                                 <label for="profile-edit-full-name" class="mb-1.5 block text-xs font-bold text-slate-700">${t('onboarding_full_name')}</label>
                                 <input id="profile-edit-full-name" name="full_name" type="text" required maxlength="120" value="${escapeHTML(fullName)}" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100">
+                            </div>
+                            <!-- handle -->
+                            <div class="mb-1.5 flex items-center justify-between gap-2">
+                                <label for="profile-edit-handle" class="block text-xs font-bold text-slate-700">${currentLang === 'es' ? 'Código único' : 'Handle'}</label>
+                                <input id="profile-edit-handle" name="username" type="text" required maxlength="40" value="${escapeHTML(currentHandle)}" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100" oninput="updateProfileHandle(this)">
+                                <span id="profile-edit-handle-error" class="mt-1 text-right text-[11px] text-slate-400 hidden"></span>
                             </div>
                             <div>
                                 <div class="mb-1.5 flex items-center justify-between gap-2">
@@ -25553,6 +25567,12 @@
             const fullName = String(form.elements.full_name.value || '').trim();
             const bio = String(form.elements.bio.value || '').slice(0, 160).trim();
             const username = String(form.elements.namedItem('username')?.value || '').trim().replace(/^@/, '');
+            if (!username || !/^[a-z0-9_-]{1,40}$/.test(username) || !isUniqueHandleAvailable(username, 'profile', state.currentUser?.id)) {
+                const hi = document.getElementById('profile-edit-handle');
+                if (hi) hi.focus();
+                showToast(currentLang === 'es' ? 'Handle inválido o ya en uso' : 'Invalid or already taken handle', 'info');
+                return;
+            }
             if (rejectProfanity(fullName, username, bio)) return;
             if (!fullName) {
                 form.elements.full_name.focus();
@@ -25567,21 +25587,66 @@
                     first_name: firstName,
                     last_name: lastNameParts.join(' '),
                     bio,
-                    location: location || null
+                    location: location || null,
+                    username: username || null
                 });
                 state.currentUser.name = fullName;
                 state.currentUser.bio = bio;
                 state.currentUser.location = location;
+                state.currentUser.username = username;
+                state.currentUser.handle = username ? `@${username}` : '';
+                try {
+                    localStorage.setItem(`zuliov-profile-handle:${state.currentUser.id}`, username);
+                } catch (error) {
+                    console.error('Unable to cache the profile handle.', error);
+                }
                 closeModal();
                 renderApp();
                 showToast(t('profile_edit_success'), 'success');
             } catch (error) {
-                console.error('Unable to save the profile details.', error);
-                showProfilePersistenceError(error);
+                if (error.code === '23505') {
+                    showToast(currentLang === 'es' ? 'Este handle ya está en uso' : 'This handle is already taken', 'info');
+                    const hi = document.getElementById('profile-edit-handle');
+                    if (hi) hi.focus();
+                } else {
+                    console.error('Unable to save the profile details.', error);
+                    showProfilePersistenceError(error);
+                }
             } finally {
                 if (saveButton?.isConnected) saveButton.disabled = false;
             }
         }
+
+        function updateProfileHandle(input) {
+            const errorEl = document.getElementById('profile-edit-handle-error');
+            if (!errorEl) return;
+            const normalized = String(input.value || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/^@+/, '')
+                .replace(/[^a-z0-9_-]/g, '');
+            input.value = normalized;
+            if (!/^[a-z0-9_-]{1,40}$/.test(normalized)) {
+                errorEl.textContent = currentLang === 'es' ? 'Formato de handle inválido' : 'Invalid handle format';
+                errorEl.classList.remove('hidden');
+                input.classList.add('border-red-500');
+                input.setAttribute('aria-invalid', 'true');
+                return;
+            }
+            const available = isUniqueHandleAvailable(normalized, 'profile', state.currentUser?.id);
+            if (!available) {
+                errorEl.textContent = currentLang === 'es' ? 'Este handle ya está en uso' : 'This handle is already taken';
+                errorEl.classList.remove('hidden');
+                input.classList.add('border-red-500');
+                input.setAttribute('aria-invalid', 'true');
+                return;
+            }
+            errorEl.classList.add('hidden');
+            input.classList.remove('border-red-500');
+            input.setAttribute('aria-invalid', 'false');
+        }
+
 
         function openProfileOnboardingModal(profile) {
             const fullName = getProfileFullName(profile) || state.currentUser.name;
