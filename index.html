@@ -16547,10 +16547,18 @@
                     && (state.groupFilter === 'all' || item.type === state.groupFilter)
                     && (!selectedCountryFilters.groups || getCountryCode(item.country, item.location) === selectedCountryFilters.groups)
                 )
-                .sort((a, b) =>
-                    Number(favoriteGroupIds.has(b.id)) - Number(favoriteGroupIds.has(a.id))
-                    || Number(userGroupMembership.get(b.id)) - Number(userGroupMembership.get(a.id))
-                );
+                .sort((a, b) => {
+                    // Favorites first, then owner groups, then joined groups, then the rest
+                    // Priority: favorite=0, owner=1, joined=2, rest=3
+                    const aIsFavorite = favoriteGroupIds.has(a.id);
+                    const bIsFavorite = favoriteGroupIds.has(b.id);
+                    if (aIsFavorite !== bIsFavorite) return aIsFavorite ? -1 : 1;
+                    if (isCurrentAccountGroup(b) && !isCurrentAccountGroup(a)) return 1;
+                    if (isCurrentAccountGroup(a) && !isCurrentAccountGroup(b)) return -1;
+                    if (b.joined && !a.joined) return 1;
+                    if (!b.joined && a.joined) return -1;
+                    return Number(userGroupMembership.get(b.id)) - Number(userGroupMembership.get(a.id));
+                });
 
             canvas.innerHTML = `
                 <section class="max-w-7xl mx-auto px-4 py-10 sm:px-6 lg:px-8">
@@ -18547,6 +18555,15 @@
                             const group = state.groups.find(item => item.id === groupId);
                             if (group) {
                                 group.joined = true;
+                                // Count actual members per group from group_members records
+                                const memberCountByGroup = {};
+                                (memberRows || []).forEach(row => {
+                                    if (row.group_id) {
+                                        memberCountByGroup[row.group_id] = (memberCountByGroup[row.group_id] || 0) + 1;
+                                    }
+                                });
+                                const countFromMembers = memberCountByGroup[groupId] || 0;
+                                group.members = isCurrentAccountGroup(group) ? Math.max(1, countFromMembers) : countFromMembers;
                             }
                         });
                         if (state.currentUser?.id === loadUserId) {
