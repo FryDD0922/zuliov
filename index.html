@@ -10354,10 +10354,11 @@
                     image: typeof organization.logo === 'string'
                         && (organization.logo.startsWith('https://')
                             || organization.logo.startsWith('http://')
-                            || organization.logo.startsWith('assets/'))
+                            || organization.logo.startsWith('assets/')
+                            || organization.logo.startsWith('data:'))
                         ? organization.logo
                         : '',
-                    icon: organization.logo || 'fa-bullhorn',
+                    icon: 'fa-bullhorn',
                     typeKey: 'profile_following_type_movement'
                 }));
             const people = supabaseDiscoverProfiles
@@ -14451,10 +14452,10 @@
         function renderSuggestedEntryImage(entry, sizeClass) {
             const shape = entry.type === 'person' ? 'rounded-full' : 'rounded-xl';
             const imageClass = `${sizeClass} shrink-0 ${shape} border border-slate-100 bg-slate-50 object-cover`;
-            if (typeof entry.image === 'string' && /^(https?:|\/|assets\/)/i.test(entry.image)) {
+            if (typeof entry.image === 'string' && /^(https?:|\/|assets\/|data:)/i.test(entry.image)) {
                 return `<img src="${escapeHTML(entry.image)}" alt="" class="${imageClass}">`;
             }
-            return `<span class="flex ${sizeClass} shrink-0 items-center justify-center ${shape} border border-slate-100 bg-slate-50 text-sm font-bold text-slate-600" aria-hidden="true">${escapeHTML(entry.image || entry.name.charAt(0).toUpperCase() || '•')}</span>`;
+            return `<span class="flex ${sizeClass} shrink-0 items-center justify-center ${shape} border border-slate-100 bg-slate-50 text-sm font-bold text-slate-600" aria-hidden="true">${escapeHTML(entry.name.charAt(0).toUpperCase() || '•')}</span>`;
         }
 
         function renderSuggestedConnectionsList() {
