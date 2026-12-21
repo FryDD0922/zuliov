@@ -11055,9 +11055,9 @@
             document.getElementById('mobile-notification-button').title = currentLang === 'es' ? 'Notificaciones' : 'Notifications';
             document.getElementById('mobile-notification-button').setAttribute('aria-label', currentLang === 'es' ? 'Notificaciones' : 'Notifications');
             document.getElementById('guest-header-controls-mobile').classList.toggle('guest-hidden', isAuthenticated);
-            ['nav-home', 'nav-ngo-directory', 'mobile-nav-home', 'mobile-nav-ngo-directory']
+            ['nav-home', 'mobile-nav-home']
                 .forEach(id => document.getElementById(id).classList.toggle('guest-hidden', !isAuthenticated));
-            ['mobile-nav-browse', 'mobile-nav-groups']
+            ['mobile-nav-browse', 'mobile-nav-groups', 'mobile-nav-ngo-directory']
                 .forEach(id => document.getElementById(id).classList.toggle('guest-hidden', !navigationVisible));
             document.getElementById('mobile-guest-menu').classList.toggle('hidden', isAuthenticated);
             document.getElementById('mobile-authenticated-menu').classList.toggle('hidden', !isAuthenticated);
