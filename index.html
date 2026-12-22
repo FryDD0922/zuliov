@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en" class="h-full bg-slate-50 dark:bg-slate-950">
 <head>
@@ -6264,7 +6265,19 @@
                 activityTab = 'all';
             }
             if (screenId !== 'ngo-profile') isDiscoverOrganizationProfile = false;
-            if (screenId === 'ngo-profile' && currentScreen !== 'browse') selectedNGOId = 'ngo_clean_water';
+            // When navigating to NGO profile, use the user's managed organization ID if they're an NGO
+            if (screenId === 'ngo-profile' && currentScreen !== 'browse') {
+                if (state.currentUser && state.currentUser.role === 'ngo') {
+                    const managedOrgs = getManagedProfileOrganizations();
+                    if (managedOrgs.length > 0) {
+                        selectedNGOId = managedOrgs[0].id;
+                    } else {
+                        selectedNGOId = 'ngo_clean_water';
+                    }
+                } else {
+                    selectedNGOId = 'ngo_clean_water';
+                }
+            }
             closeProfileDropdown();
             toggleMobileMenu(false);
             closeNotificationDrawer();
@@ -21422,8 +21435,12 @@
             }
             const ngo = ngoData;
             const isEmp = state.ngoEmptyStateActive;
-            const ngoSocialContext = { type: 'organization', id: selectedNGOId || 'ngo_clean_water', profile: ngo };
-            const canEditNGOSocials = state.currentUser.role === 'ngo' && state.currentUser.id === 'ngo_clean_water';
+            // Determine if the logged-in user owns this NGO profile
+            const isOwnNGOProfile = state.currentUser && state.currentUser.role === 'ngo'
+                && (state.currentUser.id === selectedNGOId || getManagedProfileOrganizations().some(org => org.id === selectedNGOId));
+            const ngoSocialContext = { type: 'organization', id: selectedNGOId || 'ngo_clean_water', profile: ngo, isOwnProfile: isOwnNGOProfile };
+            // Check if the current user owns this NGO profile (by ID or managed organization)
+            const canEditNGOSocials = isOwnNGOProfile;
 
             canvas.innerHTML = `
                 <!-- Main Container -->
@@ -21457,10 +21474,15 @@
 
                                 <!-- NGO Header Actions -->
                                 <div class="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
-                                    <button onclick="toggleFollowNGO()" id="ngo-follow-btn" class="px-5 py-2.5 rounded-xl text-xs font-bold ${ngo.isFollowing ? 'bg-slate-100 text-slate-800 border border-slate-200' : 'bg-primary-600 text-white hover:bg-primary-700'} shadow-sm transition-all flex items-center gap-2">
-                                        <i class="fa-solid ${ngo.isFollowing ? 'fa-user-check text-emerald-600' : 'fa-user-plus'}"></i>
-                                        <span>${ngo.isFollowing ? t('ngo_following') : t('ngo_follow')}</span>
-                                    </button>
+                                    ${isOwnProfile
+                                        ? `<button onclick="openProfileEditor()" id="ngo-follow-btn" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition-all flex items-center gap-2">
+                                            <i class="fa-solid fa-pen text-white"></i>
+                                            <span>${t('profile_edit')}</span>
+                                        </button>`
+                                        : `<button onclick="toggleFollowNGO()" id="ngo-follow-btn" class="px-5 py-2.5 rounded-xl text-xs font-bold ${ngo.isFollowing ? 'bg-slate-100 text-slate-800 border border-slate-200' : 'bg-primary-600 text-white hover:bg-primary-700'} shadow-sm transition-all flex items-center gap-2">
+                                            <i class="fa-solid ${ngo.isFollowing ? 'fa-user-check text-emerald-600' : 'fa-user-plus'}"></i>
+                                            <span>${ngo.isFollowing ? t('ngo_following') : t('ngo_follow')}</span>
+                                        </button>`}
                                     <button onclick="openDonateModal()" class="px-6 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition-all flex items-center gap-2">
                                         <i class="fa-solid fa-hand-holding-heart"></i>
                                         <span>${t('ngo_donate')}</span>
