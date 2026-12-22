@@ -21266,6 +21266,18 @@
                             ${donationUrl ? `<a href="${escapeHTML(donationUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700"><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i>${t('ngo_donate')}</a>` : `<button type="button" disabled title="${t('ngo_donation_unavailable')}" class="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-emerald-600/60 px-4 py-2.5 text-xs font-bold text-white"><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i>${t('ngo_donate')}</button>`}
                             <button type="button" onclick="shareDiscoverEntity('organizations', '${escapeHTML(organization.id)}')" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i>${t('ngo_share')}</button>
                             ${websiteUrl ? `<a href="${escapeHTML(websiteUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"><i class="fa-solid fa-globe" aria-hidden="true"></i>${t('ngo_website')}</a>` : ''}
+                            ${(() => {
+                                const rawAuth = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+                                let sessionUserId = '';
+                                try {
+                                    const parsed = rawAuth ? JSON.parse(localStorage.getItem(rawAuth) || '{}') : null;
+                                    sessionUserId = parsed?.user?.id || parsed?.currentSession?.user?.id || '';
+                                } catch (_) {}
+                                const actorId = String(sessionUserId || state.currentUser?.id || '').trim().toLowerCase();
+                                const creatorId = String(organization.creator_id || organization.creatorId || '').trim().toLowerCase();
+                                const isAdmin = String(state.currentUser?.role || '').toLowerCase() === 'admin';
+                                return Boolean(isCreator || isAdmin || (actorId && creatorId && actorId === creatorId));
+                            })() ? `<button type="button" onclick="openOrgEditModal('${escapeHTML(organization.id)}')" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"><i class="fa-solid fa-pen" aria-hidden="true"></i>${t('profile_edit_details') || 'Editar perfil'}</button>` : ''}
                             ${renderEntityReportButton('organization', organization)}
                         </div>
                         <div class="px-1 pt-1 sm:px-2">
@@ -21495,6 +21507,12 @@
                                         <i class="fa-solid fa-globe text-slate-400"></i>
                                         <span>${t('ngo_website')}</span>
                                     </a>
+                                    ${(Boolean((state.currentUser?.id || '') && String(ngo.creator_id || ngo.creatorId) === String(state.currentUser?.id || '')) || state.currentUser?.role?.toLowerCase() === 'admin') ? `
+                                        <button onclick="openOrgEditModal('${ngo.id}')" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 transition-all flex items-center gap-2">
+                                            <i class="fa-solid fa-pen text-white"></i>
+                                            <span>${t('profile_edit_details') || 'Editar perfil'}</span>
+                                        </button>
+                                    ` : ''}
                                 </div>
                             </div>
 
@@ -25648,6 +25666,195 @@
             updateProfileCharacterCount(document.getElementById('profile-edit-location'), 60, 'profile-edit-location-count');
             updateProfileCharacterCount(document.getElementById('profile-edit-bio'), 160, 'profile-edit-bio-count');
         }
+        window.openProfileEditModal = openProfileEditModal;
+        function openOrgEditModal(orgId) {
+            const rawAuth = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+            let sessionUserId = '';
+            try {
+                const parsed = rawAuth ? JSON.parse(localStorage.getItem(rawAuth) || '{}') : null;
+                sessionUserId = parsed?.user?.id || parsed?.currentSession?.user?.id || '';
+            } catch (_) {}
+
+            const currentUserId = String(sessionUserId || state.currentUser?.id || '').trim().toLowerCase();
+            const mapCache = globalThis.ngosById || window.ngosById || {};
+            const dirList = typeof getNGODirectoryEntries === 'function' ? getNGODirectoryEntries() : [];
+            const ngo = mapCache[orgId] || dirList.find(o => String(o.id) === String(orgId)) || {};
+
+            const creatorId = String(ngo.creator_id || ngo.creatorId || ngo.creator_uuid || '').trim().toLowerCase();
+            const isCreator = Boolean(currentUserId && creatorId && currentUserId === creatorId);
+            const isAdmin = String(state.currentUser?.role || '').toLowerCase() === 'admin';
+
+            if (!isCreator && !isAdmin) {
+                showToast(currentLang === 'es' ? 'No tienes permiso para editar este perfil' : 'You do not have permission to edit this profile', 'info');
+                return;
+            }
+
+            const esc = (v) => typeof escapeHTML === 'function' ? escapeHTML(String(v || '')) : String(v || '');
+            const orgName = esc(ngo.name || '');
+            const orgHandle = esc((ngo.handle || '').replace(/^@/, ''));
+            const orgMission = esc(ngo.mission || ngo.description || '');
+            const orgCountry = esc(ngo.country || '');
+            const orgWebsite = esc(ngo.website || ngo.websiteUrl || '');
+            const orgTaxId = esc(ngo.tax_id || '');
+            const orgLogoUrl = esc(ngo.logo_url || ngo.logo || '');
+            const orgBannerUrl = esc(ngo.banner_url || ngo.cover_url || ngo.coverImage || '');
+
+            const container = document.getElementById('modal-container') || document.body;
+            const modalHtml = `
+                <div id="org-edit-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" onclick="if (event.target === this) this.remove()">
+                    <section class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h2 class="text-lg font-black text-slate-900">${typeof t === 'function' ? (t('profile_edit_details') || 'Editar perfil') : 'Editar perfil'}</h2>
+                            <button type="button" onclick="document.getElementById('org-edit-modal')?.remove()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <form onsubmit="saveOrgEdit(event, '${esc(orgId)}')" class="space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label class="block text-xs font-bold text-slate-700">Nombre
+                                    <input name="name" value="${orgName}" required class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                                </label>
+                                <label class="block text-xs font-bold text-slate-700">Handle
+                                    <input name="handle" value="${orgHandle}" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                                </label>
+                            </div>
+                            <label class="block text-xs font-bold text-slate-700">Misión
+                                <textarea name="mission" rows="3" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900">${orgMission}</textarea>
+                            </label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label class="block text-xs font-bold text-slate-700">País
+                                    <input name="country" value="${orgCountry}" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                                </label>
+                                <label class="block text-xs font-bold text-slate-700">Tax ID
+                                    <input name="tax_id" value="${orgTaxId}" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                                </label>
+                            </div>
+                            <label class="block text-xs font-bold text-slate-700">Website
+                                <input name="website" value="${orgWebsite}" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                            </label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="space-y-1">
+                                    <label class="block text-xs font-bold text-slate-700">Logo
+                                        <input id="org-edit-logo-input" name="logo_url" value="${orgLogoUrl}" placeholder="URL o sube desde tu PC" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                                    </label>
+                                    <input type="file" accept="image/*" onchange="handleOrgImageUpload(event, 'org-edit-logo-input')" class="block w-full text-xs text-slate-500 file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="block text-xs font-bold text-slate-700">Banner
+                                        <input id="org-edit-banner-input" name="banner_url" value="${orgBannerUrl}" placeholder="URL o sube desde tu PC" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900">
+                                    </label>
+                                    <input type="file" accept="image/*" onchange="handleOrgImageUpload(event, 'org-edit-banner-input')" class="block w-full text-xs text-slate-500 file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                                </div>
+                            </div>
+                            <div class="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                                <button type="button" onclick="document.getElementById('org-edit-modal')?.remove()" class="rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                                <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700">Guardar</button>
+                            </div>
+                        </form>
+                    </section>
+                </div>`;
+
+            if (container.id === 'modal-container') {
+                container.innerHTML = modalHtml;
+            } else {
+                document.getElementById('org-edit-modal')?.remove();
+                container.insertAdjacentHTML('beforeend', modalHtml);
+            }
+        }
+        window.openOrgEditModal = openOrgEditModal;
+        function handleOrgImageUpload(event, targetInputId) {
+            const file = event.target?.files?.[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                if (typeof showToast === 'function') showToast('Selecciona un archivo de imagen válido', 'error');
+                return;
+            }
+            if (file.size > 2 * 1024 * 1024) {
+                if (typeof showToast === 'function') showToast('La imagen no debe superar 2 MB', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                const input = document.getElementById(targetInputId);
+                if (input && typeof reader.result === 'string') {
+                    input.value = reader.result;
+                    if (typeof showToast === 'function') showToast('Imagen cargada. Pulsa Guardar.', 'success');
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+        window.handleOrgImageUpload = handleOrgImageUpload;
+
+
+        async function saveOrgEdit(event, orgId) {
+            event.preventDefault();
+            try {
+                const form = event.target;
+                const getVal = (name) => (form.querySelector(`[name="${name}"]`)?.value || '').trim();
+                const sb = window.supabaseClient
+                    || (typeof supabaseClient !== 'undefined' ? supabaseClient : null)
+                    || (typeof supabase !== 'undefined' ? supabase : null);
+
+                if (!sb) {
+                    if (typeof showToast === 'function') showToast('Cliente de Supabase no disponible', 'error');
+                    return;
+                }
+
+                const bannerVal = getVal('banner_url');
+                const payload = {
+                    name: getVal('name'),
+                    handle: getVal('handle'),
+                    mission: getVal('mission'),
+                    country: getVal('country'),
+                    website: getVal('website'),
+                    tax_id: getVal('tax_id'),
+                    logo_url: getVal('logo_url'),
+                    cover_url: bannerVal,
+                };
+
+                let { data, error } = await sb
+                    .from('organizations')
+                    .update(payload)
+                    .eq('id', orgId)
+                    .select()
+                    .maybeSingle();
+
+                if (error && /banner_url|cover_url|column/i.test(error.message || '')) {
+                    const fallbackPayload = { ...payload };
+                    delete fallbackPayload.cover_url;
+                    fallbackPayload.banner_url = bannerVal;
+                    ({ data, error } = await sb
+                        .from('organizations')
+                        .update(fallbackPayload)
+                        .eq('id', orgId)
+                        .select()
+                        .maybeSingle());
+                }
+
+                if (error) {
+                    console.error('saveOrgEdit error:', error);
+                    if (typeof showToast === 'function') showToast(error.message || 'Error al guardar cambios', 'error');
+                    return;
+                }
+
+                const merged = { ...payload, banner_url: bannerVal, ...(data || {}) };
+                const mapCache = globalThis.ngosById || window.ngosById;
+                if (mapCache && mapCache[orgId]) Object.assign(mapCache[orgId], merged);
+                if (typeof getNGODirectoryEntries === 'function') {
+                    const entry = getNGODirectoryEntries().find(o => String(o.id) === String(orgId));
+                    if (entry) Object.assign(entry, merged);
+                }
+
+                if (typeof showToast === 'function') showToast('Organización actualizada', 'success');
+                document.getElementById('org-edit-modal')?.remove();
+                const modal = document.getElementById('modal-container');
+                if (modal) modal.innerHTML = '';
+                if (typeof renderApp === 'function') renderApp();
+            } catch (err) {
+                console.error('saveOrgEdit exception:', err);
+                if (typeof showToast === 'function') showToast(err?.message || 'Error inesperado al guardar', 'error');
+            }
+        }
+        window.saveOrgEdit = saveOrgEdit;
+
 
         async function saveProfileEdit(event) {
             event.preventDefault();
@@ -25667,7 +25874,7 @@
                 form.elements.full_name.focus();
                 return;
             }
-            const [firstName, ...lastNameParts] = fullName.split(/\s+/);
+            const [firstName, ...lastNameParts] = fullName.split(/\\s+/);
             const location = String(form.elements.location.value || '').slice(0, 60).trim();
             const saveButton = document.getElementById('profile-edit-save');
             saveButton.disabled = true;
