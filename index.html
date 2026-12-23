@@ -6339,9 +6339,9 @@
             const { data: { user }, error } = await window.supabaseClient.auth.getUser();
             if (error) throw error;
             if (!user) throw new Error('You must be signed in to manage projects.');
-            if (state.currentUser.id !== user.id) {
+            if (state.currentUser?.id !== user.id && state.currentUser?.role !== 'ngo') {
                 await loadAuthenticatedProfile();
-                if (state.currentUser.id !== user.id) {
+                if (state.currentUser?.id !== user.id && state.currentUser?.role !== 'ngo') {
                     throw new Error('The active profile could not be matched to the authenticated user.');
                 }
             }
@@ -11437,9 +11437,9 @@
             const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
             if (userError) throw userError;
             if (!user) return false;
-            if (state.currentUser.id !== user.id) {
+            if (state.currentUser?.id !== user.id && state.currentUser?.role !== 'ngo') {
                 await loadAuthenticatedProfile();
-                if (state.currentUser.id !== user.id) {
+                if (state.currentUser?.id !== user.id && state.currentUser?.role !== 'ngo') {
                     throw new Error('The active profile could not be matched to the authenticated user.');
                 }
             }
@@ -13774,9 +13774,9 @@
                 const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
                 if (userError) throw userError;
                 if (!user) return;
-                if (state.currentUser.id !== user.id) {
+                if (state.currentUser?.id !== user.id && state.currentUser?.role !== 'ngo') {
                     await loadAuthenticatedProfile();
-                    if (state.currentUser.id !== user.id) {
+                    if (state.currentUser?.id !== user.id && state.currentUser?.role !== 'ngo') {
                         throw new Error('The active profile could not be matched to the authenticated user.');
                     }
                 }
@@ -19225,7 +19225,7 @@
             // Insert post into Supabase
             const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
             if (userError) throw userError;
-            if (!user || user.id !== state.currentUser.id) throw new Error('You must be signed in to publish to the group.');
+            if (!user) throw new Error('You must be signed in to publish to the group.');
 
             const { data: createdPost, error: insertError } = await window.supabaseClient
                 .from('posts')
@@ -19425,10 +19425,18 @@
         function canPostOfficialUpdate(groupId) {
             const group = state.groups.find(g => g.id === groupId);
             if (!group) return false;
-            const membership = group.memberships?.find(m => m.userId === state.currentUser.id);
-            const isOwner = group.creatorId === state.currentUser.id;
+            const userId = state.currentUser?.id;
+            const membership = group.memberships?.find(m => m.userId === userId);
+            const isOwner = group.creatorId === userId;
             const isAdmin = membership && ['owner', 'admin', 'moderator'].includes(membership.role);
-            return isOwner || isAdmin;
+            const isGlobalAdmin = state.currentUser?.role === 'admin' || state.currentUser?.isAdmin === true;
+            const orgId = group.organizationId || group.organization_id || group.ngoId || group.ngo_id;
+            const linkedOrg = orgId && typeof getNGODirectoryEntries === 'function'
+                ? getNGODirectoryEntries().find(o => o.id === orgId)
+                : null;
+            const isOrgAccount = Boolean(orgId && userId && orgId === userId);
+            const isOrgOwner = Boolean(linkedOrg && (linkedOrg.creatorId === userId || linkedOrg.creator_id === userId));
+            return Boolean(isOwner || isAdmin || isOrgAccount || isOrgOwner || isGlobalAdmin);
         }
 
         function getUserGroupRole(groupId) {
