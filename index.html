@@ -10723,8 +10723,9 @@
             const description = profile.description || profile.bio || '';
             const location = profile.location || profile.country || '';
             const bannerUrl = profile.banner || profile.banner_url || profile.cover_url || profile.coverImage || '';
-            const bannerPositionY = Number(profile.coverPositionY ?? profile.cover_position_y ?? 50);
-            const safeBannerPositionY = Number.isFinite(bannerPositionY) ? Math.max(0, Math.min(100, bannerPositionY)) : 50;
+            const rawPos = profile.cover_position ?? profile.coverPositionY ?? profile.cover_position_y ?? 50;
+            const parsedPos = Number(String(rawPos).replace('%', '').trim());
+            const safeBannerPositionY = Number.isFinite(parsedPos) ? Math.max(0, Math.min(100, parsedPos)) : 50;
             canvas.innerHTML = `
                 <main class="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
                     <article class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card">
