@@ -20307,7 +20307,7 @@
                 }
                 if (supabaseDiscoverLoaded && !force && supabaseDiscoverUserId === (user?.id || null)) return;
                 let profilesQuery = window.supabaseClient.from('profiles')
-                    .select('id, first_name, last_name, username, avatar_url, banner_url, cover_url, bio, location, social_links');
+                    .select('id, first_name, last_name, username, avatar_url, cover_url, cover_position, bio, location, social_links');
                 if (user) profilesQuery = profilesQuery.neq('id', user.id);
                 const results = await Promise.allSettled([
                     profilesQuery.order('first_name', { ascending: true }),
