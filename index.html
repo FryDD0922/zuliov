@@ -10597,15 +10597,29 @@
         }
 
         function getPublicUserProfile(id) {
+            const normalize = (person) => {
+                if (!person) return null;
+                const ownerMatch = person.id === state.currentUser?.id;
+                const banner = person.banner
+                    || person.banner_url
+                    || person.cover_url
+                    || person.bannerUrl
+                    || person.coverUrl
+                    || (ownerMatch ? (state.currentUser?.banner || state.currentUser?.banner_url || state.currentUser?.cover_url || '') : '');
+                return {
+                    ...person,
+                    banner,
+                    banner_url: person.banner_url || banner,
+                    cover_url: person.cover_url || banner,
+                    description: person.description || person.detail || ''
+                };
+            };
             const profile = supabaseDiscoverProfiles.find(person => person.id === id);
-            if (profile) return profile;
+            if (profile) return normalize(profile);
             const networkPerson = ['followers', 'connections']
                 .flatMap(type => getProfileNetworkEntries(type))
                 .find(person => person.id === id);
-            return networkPerson ? {
-                ...networkPerson,
-                description: networkPerson.description || networkPerson.detail || ''
-            } : null;
+            return normalize(networkPerson);
         }
 
         function closeProfileOverlays() {
@@ -10708,10 +10722,14 @@
             const canConnect = isAuthenticated && profile.id !== state.currentUser?.id;
             const description = profile.description || profile.bio || '';
             const location = profile.location || profile.country || '';
+            const bannerUrl = profile.banner || profile.banner_url || profile.cover_url || profile.coverImage || '';
+            const bannerPositionY = Number(profile.coverPositionY ?? profile.cover_position_y ?? 50);
+            const safeBannerPositionY = Number.isFinite(bannerPositionY) ? Math.max(0, Math.min(100, bannerPositionY)) : 50;
             canvas.innerHTML = `
                 <main class="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
                     <article class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card">
                         <div class="relative h-56 bg-zuliov-mesh bg-grid-pattern sm:h-72">
+                            ${bannerUrl ? `<img src="${escapeHTML(bannerUrl)}" alt="${escapeHTML(name)}" class="h-full w-full object-cover" style="object-position: center ${safeBannerPositionY}%;" loading="lazy" onerror="this.remove();">` : ''}
                             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent"></div>
                         </div>
                         <div class="relative px-6 pb-8 sm:px-10">
@@ -20254,12 +20272,17 @@
         function mapDiscoverProfile(row) {
             const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim()
                 || row.username || '';
+            const bannerUrl = row.banner_url || row.cover_url || row.banner || '';
             return {
                 ...row,
                 id: row.id,
                 name,
                 handle: normalizeGroupHandle(row.username || name),
                 avatar: row.avatar_url || '',
+                banner: bannerUrl,
+                banner_url: row.banner_url || bannerUrl,
+                cover_url: row.cover_url || bannerUrl,
+                coverImage: bannerUrl,
                 description: row.bio || '',
                 country: row.country || row.location || '',
                 location: row.country || row.location || '',
@@ -20283,7 +20306,7 @@
                 }
                 if (supabaseDiscoverLoaded && !force && supabaseDiscoverUserId === (user?.id || null)) return;
                 let profilesQuery = window.supabaseClient.from('profiles')
-                    .select('id, first_name, last_name, username, avatar_url, bio, location, social_links');
+                    .select('id, first_name, last_name, username, avatar_url, banner_url, cover_url, bio, location, social_links');
                 if (user) profilesQuery = profilesQuery.neq('id', user.id);
                 const results = await Promise.allSettled([
                     profilesQuery.order('first_name', { ascending: true }),
