@@ -5280,8 +5280,8 @@
             const organizations = getManagedProfileOrganizations();
             const organization = organizations.find(item => item.id === organizationId);
             if (!organization) {
-                if (organizationsLoaded
-                    || (isDemoAccount() && organizations.length)) {
+                if ((organizationsLoaded && organizations.length > 0)
+                    || (isDemoAccount() && organizations.length > 0)) {
                     setPersistedActiveOrganizationId(null);
                 }
                 return false;
@@ -13922,6 +13922,20 @@
                     profiles = data || [];
                 }
                 const profileById = new Map(profiles.map(profile => [profile.id, profile]));
+                const postOrganizationIds = [...new Set(posts.map(post => post.organization_id).filter(Boolean))];
+                const organizationById = new Map([
+                    ...(Array.isArray(userManagedOrganizations) ? userManagedOrganizations : []),
+                    ...(Array.isArray(state?.organizations) ? state.organizations : [])
+                ].filter(org => org && org.id).map(org => [org.id, org]));
+                const missingOrganizationIds = postOrganizationIds.filter(id => !organizationById.has(id));
+                if (missingOrganizationIds.length) {
+                    const { data: orgRows, error: orgError } = await window.supabaseClient
+                        .from('organizations')
+                        .select('id, name, handle, avatar_url, logo_url, verification_status')
+                        .in('id', missingOrganizationIds);
+                    if (orgError) throw orgError;
+                    (orgRows || []).forEach(org => organizationById.set(org.id, org));
+                }
                 const commentsByPost = new Map();
                 comments.forEach(comment => {
                     const author = profileById.get(comment.author_id);
@@ -13971,7 +13985,11 @@
                 ])];
                 state.supabaseFeedPosts = posts.map(row => {
                     const author = profileById.get(row.author_id);
-                    const authorName = [author?.first_name, author?.last_name].filter(Boolean).join(' ') || author?.username || t('group_role_member');
+                    const org = row.organization_id ? organizationById.get(row.organization_id) : null;
+                    const authorName = org?.name
+                        || [author?.first_name, author?.last_name].filter(Boolean).join(' ')
+                        || author?.username
+                        || t('group_role_member');
                     const postComments = commentsByPost.get(row.id) || [];
                     const postLikes = likes.filter(like => like.post_id === row.id);
                     const group = postGroupById.get(row.group_id);
@@ -13979,11 +13997,13 @@
                     return {
                         id: row.id,
                         authorId: row.author_id,
+                        organizationId: row.organization_id || null,
+                        organization: org || null,
                         author: authorName,
-                        authorPhoto: author?.avatar_url || '',
-                        authorHandle: author?.username || '',
+                        authorPhoto: org?.avatar_url || org?.logo_url || author?.avatar_url || '',
+                        authorHandle: org?.handle || author?.username || '',
                         authorProfile: author || null,
-                        role: author?.role || '',
+                        role: org ? 'ngo' : (author?.role || ''),
                         text: row.content || '',
                         image: mediaUrls[0] || null,
                         mediaUrls,
@@ -15159,7 +15179,7 @@
                     try {
                         const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
                         if (userError) throw userError;
-                        if (!user || user.id !== state.currentUser.id) {
+                        if (!user || (user.id !== state.currentUser?.id && state.currentUser?.role !== 'ngo')) {
                             throw new Error('You must be signed in to publish to the Community Feed.');
                         }
                         const mediaUrls = [];
@@ -15198,12 +15218,13 @@
                             .from('posts')
                             .insert(destinations.map(destination => ({
                                 author_id: user.id,
+                                organization_id: state.currentUser?.role === 'ngo' ? state.currentUser.id : null,
                                 group_id: destination.id,
                                 content: text,
                                 media_url: mediaUrl,
                                 media_type: mediaType
                             })))
-                            .select('id, author_id, group_id, content, media_url, media_type, created_at');
+                            .select('id, author_id, organization_id, group_id, content, media_url, media_type, created_at');
                     if (insertError) throw insertError;
                     if (!Array.isArray(createdPosts) || createdPosts.length !== destinations.length) {
                         throw new Error('Supabase did not return every created Community Feed post.');
@@ -15936,7 +15957,7 @@
                 ? `<img src="${escapeHTML(organization.logo)}" alt="" class="h-full w-full object-cover" loading="lazy">`
                 : `<span role="img" aria-label="${escapeHTML(organization.name)} logo">${escapeHTML(organization.logo)}</span>`;
             return `
-                <button type="button" onclick="openNGOProfile('${escapeHTML(organization.id)}')" class="mt-4 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                <button type="button" onclick="openNGOProfile('${escapeHTML(organization.id)}')" class="mb-3 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                     ${organization.coverImage ? `<img src="${escapeHTML(organization.coverImage)}" alt="" class="h-24 w-28 flex-shrink-0 object-cover sm:w-36">` : '<span aria-hidden="true" class="h-24 w-28 flex-shrink-0 bg-gradient-to-br from-primary-100 to-emerald-50 sm:w-36"></span>'}
                     <span class="flex min-w-0 flex-1 items-center gap-3 p-3">
                         <span class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-xl">${logo}</span>
@@ -16060,8 +16081,9 @@
                                 <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
                             </button>
                         </div>
+                            ${renderHomeFeedOrganizationCard(organization)}
                         <div class="flex items-center gap-3">
-                            <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" loading="lazy">
+                            <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">
                             <div class="min-w-0">
                                 <p class="truncate text-xs font-bold text-slate-900">${escapeHTML(groupPostText(post, 'author') || state.currentUser.name)}</p>
                                 <p class="text-[10px] text-slate-500">${escapeHTML(groupPostText(post, 'role') || t('group_role_member'))} · ${escapeHTML(groupPostText(post, 'date') || t('group_now'))}</p>
@@ -16100,7 +16122,6 @@
                                                     : repostedPost.image ? [repostedPost.image] : [])))}" data-lightbox-index="${index}" onclick="openHomeFeedLightbox(this.dataset.lightboxImages, this.dataset.lightboxIndex)" class="mt-3 max-h-[420px] w-full cursor-zoom-in rounded-lg object-cover" loading="lazy">`).join('')}
                             </div>
                         ` : organization ? `
-                            ${renderHomeFeedOrganizationCard(organization)}
                             ${renderCommunityTranslation(`feed-post-${post.id}`, content, 'mt-3 break-words whitespace-pre-wrap text-sm leading-relaxed text-slate-700')}
                         ` : event ? renderGroupEventPostCard(eventGroup, event) : project ? `
                             <button type="button" onclick="openProjectDetail('${escapeHTML(project.id)}')" class="mt-4 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50">
@@ -16978,7 +16999,7 @@
             ].filter(Boolean).join(' · ');
             const authorIdentity = `
                 ${authorPhoto
-                    ? `<img src="${escapeHTML(authorPhoto)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy">`
+                    ? `<img src="${escapeHTML(authorPhoto)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">`
                     : `<span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user"></i></span>`}
                 <span class="min-w-0">
                     <span class="block truncate text-xs font-bold text-slate-900">${escapeHTML(groupPostText(post, 'author'))}</span>
@@ -19231,6 +19252,7 @@
                 .from('posts')
                 .insert({
                     author_id: user.id,
+                    organization_id: state.currentUser?.role === 'ngo' ? state.currentUser.id : null,
                     group_id: groupId,
                     content: text,
                     media_url: mediaUrl,
@@ -19240,7 +19262,7 @@
                     dispatch_title: dispatchTitle || null,
                     dispatch_pinned: dispatchPinned
                 })
-                .select('id, author_id, group_id, content, media_url, media_type, created_at, is_official_update, dispatch_kind, dispatch_title, dispatch_pinned')
+                .select('id, author_id, organization_id, group_id, content, media_url, media_type, created_at, is_official_update, dispatch_kind, dispatch_title, dispatch_pinned')
                 .single();
 
             if (insertError) throw insertError;
@@ -19292,6 +19314,23 @@
                 showToast(t('home_feed_action_error'), 'info');
                 return { mediaUrls: null, mediaUrl: null, mediaType: null, image: null };
             }
+        }
+
+        function resolveOrganizationAttribution(post, fallbackName = '', fallbackAvatar = '') {
+            const orgId = post?.organization_id || post?.organizationId || null;
+            if (!orgId) return null;
+            const orgs = Array.isArray(state?.organizations) ? state.organizations : [];
+            const matched = orgs.find((o) => o && o.id === orgId);
+            const currentOrg = state?.currentUser?.role === 'ngo' && state?.currentUser?.id === orgId
+                ? state.currentUser
+                : null;
+            const source = matched || currentOrg || {};
+            return {
+                id: orgId,
+                name: source.name || post?.organization_name || fallbackName || 'Organization',
+                handle: source.handle || post?.organization_handle || '',
+                avatar: source.logo_url || source.avatar_url || post?.organization_avatar || fallbackAvatar || ''
+            };
         }
 
         function createGroupPost(group, groupId, text, projectId, roleKey, createdAt, image, mediaUrls, mediaUrl, mediaType, isOfficialUpdate, dispatchTitle, dispatchKind, dispatchPinned) {
@@ -23184,8 +23223,9 @@
                 const personalProfile = state.personalUser || state.currentUser;
                 personalProfile.avatar = await refreshProfileMediaUrl(personalProfile.avatar) || null;
                 personalProfile.coverImage = await refreshProfileMediaUrl(personalProfile.coverImage) || null;
-                if (state.currentUser?.role === 'ngo') {
+                if (state.currentUser?.role === 'ngo' || getPersistedActiveOrganizationId()) {
                     restorePersistedManagedProfile();
+                    loadUserManagedOrganizations();
                 }
                 state.profileFollowersCount = profileCounts.followers;
                 state.profileFollowingCount = profileCounts.following;
