@@ -25843,6 +25843,11 @@
                     if (entry) Object.assign(entry, merged);
                 }
 
+                if (!data) {
+                    console.warn('saveOrgEdit: 0 filas actualizadas (revisa RLS/creator_id)');
+                    if (typeof showToast === 'function') showToast('No se guardó en Supabase (sin permiso o RLS)', 'error');
+                    return;
+                }
                 if (typeof showToast === 'function') showToast('Organización actualizada', 'success');
                 document.getElementById('org-edit-modal')?.remove();
                 const modal = document.getElementById('modal-container');
