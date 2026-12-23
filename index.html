@@ -19269,7 +19269,7 @@
             try {
                 const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
                 if (userError) throw userError;
-                if (!user || user.id !== state.currentUser.id) throw new Error('You must be signed in to publish to the group.');
+                if (!user) throw new Error('You must be signed in to publish to the group.');
                 const mediaUrls = [];
                 let mediaType = null;
                 for (const file of state.groupPostMediaFiles) {
