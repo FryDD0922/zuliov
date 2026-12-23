@@ -5796,6 +5796,9 @@
                                 <i class="fa-solid fa-arrow-right-to-bracket w-4 text-center text-slate-500" aria-hidden="true"></i>
                                 <span id="header-guest-sign-in-label">Sign In</span>
                             </button>
+                            <button type="button" role="menuitem" onclick="enterAsGuest(event)" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 border-t border-slate-100">
+                                <span id="header-guest-explore-label">Explore as Guest</span>
+                            </button>
                         </div>
                         <div id="header-profile-menu" role="menu" aria-labelledby="header-profile" class="hidden absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg animate-dropdown-in">
                             <button type="button" role="menuitem" onclick="navigateTo(state.currentUser.role === 'ngo' ? 'ngo-profile' : 'profile')" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
@@ -5896,6 +5899,9 @@
                             <button type="button" role="menuitem" onclick="openLoginModal(event)" class="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
                                 <i class="fa-solid fa-arrow-right-to-bracket w-4 text-center text-slate-500" aria-hidden="true"></i>
                                 <span id="mobile-guest-sign-in-label">Sign In</span>
+                            </button>
+                            <button type="button" role="menuitem" onclick="enterAsGuest(event)" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 border-t border-slate-100">
+                                <span id="mobile-guest-explore-label">Explore as Guest</span>
                             </button>
                         </div>
                         <div id="mobile-authenticated-menu">
@@ -26166,6 +26172,31 @@
                 }
             });
         });
+    
+        async function enterAsGuest(event) {
+            if (event) event.stopPropagation();
+            if (typeof closeGuestMenus === 'function') closeGuestMenus();
+            try {
+                const { error } = await window.supabaseClient.auth.signInWithPassword({
+                    email: 'invitado@zuliov.com',
+                    password: 'Zuliov123'
+                });
+                if (error) throw error;
+
+                window.location.hash = '#feed';
+                window.location.reload();
+            } catch (err) {
+                console.error('Guest login error:', err);
+                if (typeof showToast === 'function') {
+                    showToast(
+                        (typeof currentLang !== 'undefined' && currentLang === 'es')
+                            ? 'No se pudo iniciar la sesión de invitado.'
+                            : 'Could not sign in to guest account.',
+                        'error'
+                    );
+                }
+            }
+        }
     </script>
 </body>
 </html>
