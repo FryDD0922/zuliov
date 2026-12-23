@@ -13933,7 +13933,7 @@
                 if (missingOrganizationIds.length) {
                     const { data: orgRows, error: orgError } = await window.supabaseClient
                         .from('organizations')
-                        .select('id, name, handle, avatar_url, logo_url, verification_status')
+                        .select('id, name, handle, logo_url, verification_status')
                         .in('id', missingOrganizationIds);
                     if (orgError) throw orgError;
                     (orgRows || []).forEach(org => organizationById.set(org.id, org));
