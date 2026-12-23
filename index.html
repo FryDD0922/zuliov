@@ -13865,19 +13865,21 @@
                 }
 
                 const [followingResult, postsResult, reportsResult] = await Promise.all([
-                    window.supabaseClient.from('follows').select('following_id').eq('follower_id', user.id),
+                    user?.id
+                        ? window.supabaseClient.from('follows').select('following_id').eq('follower_id', user.id)
+                        : Promise.resolve({ data: [], error: null }),
                     window.supabaseClient.from('posts')
                         .select('id, author_id, group_id, organization_id, content, media_url, media_type, created_at, is_official_update, dispatch_kind, dispatch_title, dispatch_pinned')
                         .not('group_id', 'is', null)
                         .order('created_at', { ascending: false })
                         .limit(50),
-                    window.supabaseClient.from('content_reports')
-                        .select('target_type, target_id')
-                        .eq('reporter_id', user.id)
+                    user?.id
+                        ? window.supabaseClient.from('content_reports').select('target_type, target_id').eq('reporter_id', user.id)
+                        : Promise.resolve({ data: [], error: null })
                 ]);
-                if (followingResult.error) throw followingResult.error;
+                if (followingResult.error) console.warn('Unable to load follows for feed.', followingResult.error);
                 if (postsResult.error) throw postsResult.error;
-                if (reportsResult.error) throw reportsResult.error;
+                if (reportsResult.error) console.warn('Unable to load content reports for feed.', reportsResult.error);
                 state.supabaseReportedContentIds = (reportsResult.data || [])
                     .map(report => `${report.target_type}:${report.target_id}`);
 
