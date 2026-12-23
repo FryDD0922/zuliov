@@ -10615,6 +10615,29 @@
             closeModal();
         }
 
+        function openFeedAuthorProfile(event, profileId, orgId) {
+            if (event) event.stopPropagation();
+            if (orgId) {
+                if (typeof openOrganizationProfile === 'function') {
+                    openOrganizationProfile(orgId);
+                    return;
+                }
+                if (typeof openNGOProfile === 'function') {
+                    openNGOProfile(orgId);
+                    return;
+                }
+                if (typeof openOrgProfile === 'function') {
+                    openOrgProfile(orgId);
+                    return;
+                }
+            }
+            if (!profileId) return;
+            if (typeof openGroupPostAuthorProfile === 'function') {
+                openGroupPostAuthorProfile(profileId);
+            } else if (typeof openUserProfile === 'function') {
+                openUserProfile(profileId);
+            }
+        }
         function openUserProfile(profileId) {
             if (!profileId) return;
             const id = String(profileId);
@@ -16091,7 +16114,7 @@
                         </div>
                             ${renderHomeFeedOrganizationCard(organization)}
                         <div class="flex items-center gap-3">
-                            <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">
+                            <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" onclick="openFeedAuthorProfile(event, '${escapeHTML(post.authorId || post.author_id || '')}', '${escapeHTML(post.organizationId || post.organization_id || '')}')" class="h-11 w-11 shrink-0 rounded-full object-cover cursor-pointer hover:opacity-90 transition-opacity ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">
                             <div class="min-w-0">
                                 <p class="truncate text-xs font-bold text-slate-900">${escapeHTML(groupPostText(post, 'author') || state.currentUser.name)}</p>
                                 <p class="text-[10px] text-slate-500">${escapeHTML(groupPostText(post, 'role') || t('group_role_member'))} · ${escapeHTML(groupPostText(post, 'date') || t('group_now'))}</p>
@@ -16103,7 +16126,7 @@
                             <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
                                 <p class="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">${t('home_feed_reposted_post')}</p>
                                 <div class="flex items-center gap-2">
-                                    <img src="${escapeHTML(repostedPost.authorPhoto || '')}" alt="" class="h-7 w-7 rounded-full object-cover" loading="lazy">
+                                    <img src="${escapeHTML(repostedPost.authorPhoto || '')}" alt="" onclick="openFeedAuthorProfile(event, '${escapeHTML(repostedPost.authorId || repostedPost.author_id || '')}')" class="h-7 w-7 rounded-full object-cover cursor-pointer hover:opacity-90 transition-opacity" loading="lazy">
                                     <div class="min-w-0">
                                         <p class="truncate text-xs font-bold text-slate-900">${escapeHTML(repostedPost.author)}</p>
                                         <p class="truncate text-[10px] text-slate-500">${escapeHTML(repostedPost.groupName)}</p>
@@ -17007,7 +17030,7 @@
             ].filter(Boolean).join(' · ');
             const authorIdentity = `
                 ${authorPhoto
-                    ? `<img src="${escapeHTML(authorPhoto)}" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">`
+                    ? `<img src="${escapeHTML(authorPhoto)}" alt="" onclick="openFeedAuthorProfile(event, '${escapeHTML(post.authorId || post.author_id || '')}', '${escapeHTML(post.organizationId || post.organization_id || '')}')" class="h-10 w-10 shrink-0 rounded-full object-cover cursor-pointer hover:opacity-90 transition-opacity ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">`
                     : `<span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user"></i></span>`}
                 <span class="min-w-0">
                     <span class="block truncate text-xs font-bold text-slate-900">${escapeHTML(groupPostText(post, 'author'))}</span>
