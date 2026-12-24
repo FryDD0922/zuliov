@@ -16000,21 +16000,55 @@
             return updateAdminReportStatus(reportId, 'removed');
         }
 
-        function renderHomeFeedOrganizationCard(organization) {
+        function renderHomeFeedOrganizationCard(organization, officialGroup = null) {
             if (!organization) return '';
             const logo = typeof organization.logo === 'string'
                 && /^(https?:|data:|assets\/)/i.test(organization.logo)
                 ? `<img src="${escapeHTML(organization.logo)}" alt="" class="h-full w-full object-cover" loading="lazy">`
                 : `<span role="img" aria-label="${escapeHTML(organization.name)} logo">${escapeHTML(organization.logo)}</span>`;
+            const isOfficialGroup = Boolean(
+                officialGroup && (officialGroup.is_official || officialGroup.isOfficial || officialGroup.organization_id || officialGroup.organizationId)
+            );
+            const officialGroupLabel = currentLang === 'es' ? 'Ver grupo oficial' : 'View Official Group';
+            const officialGroupBtn = isOfficialGroup && officialGroup.id
+                ? `<button type="button" onclick="event.stopPropagation(); openGroup('${escapeHTML(officialGroup.id)}')" class="inline-flex items-center text-[10px] font-semibold text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">${officialGroupLabel} <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></button>`
+                : '';
             return `
-                <button type="button" onclick="openNGOProfile('${escapeHTML(organization.id)}')" class="mb-3 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                <div onclick="openNGOProfile('${escapeHTML(organization.id)}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openNGOProfile('${escapeHTML(organization.id)}');}" class="mb-3 flex w-full cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                     ${organization.coverImage ? `<img src="${escapeHTML(organization.coverImage)}" alt="" class="h-24 w-28 flex-shrink-0 object-cover sm:w-36">` : '<span aria-hidden="true" class="h-24 w-28 flex-shrink-0 bg-gradient-to-br from-primary-100 to-emerald-50 sm:w-36"></span>'}
                     <span class="flex min-w-0 flex-1 items-center gap-3 p-3">
                         <span class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-xl">${logo}</span>
                         <span class="min-w-0">
                             <span class="block text-[10px] font-bold uppercase tracking-wider text-primary-600">${t('content_report_type_organization')}</span>
                             <span class="mt-1 block truncate text-xs font-bold leading-snug text-slate-900">${escapeHTML(organization.name)}</span>
-                            <span class="mt-2 block text-[10px] font-semibold text-primary-700">${t('ngo_view_profile')} <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></span>
+                            <span class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span class="text-[10px] font-semibold text-primary-700">${t('ngo_view_profile')} <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></span>
+                                ${officialGroupBtn}
+                            </span>
+                        </span>
+                    </span>
+                </div>`;
+        }
+
+        function renderHomeFeedGroupCard(group) {
+            if (!group || !group.id) return '';
+            const name = groupText(group, 'name') || group.name || '';
+            const cover = group.banner || group.coverImage || group.cover_url || '';
+            const avatar = group.avatar || group.avatar_url || cover;
+            const avatarHtml = typeof avatar === 'string' && /^(https?:|data:|assets\/)/i.test(avatar)
+                ? `<img src="${escapeHTML(avatar)}" alt="" class="h-full w-full object-cover" loading="lazy">`
+                : `<i class="fa-solid fa-users text-slate-500" aria-hidden="true"></i>`;
+            const groupLabel = currentLang === 'es' ? 'GRUPO' : 'GROUP';
+            const viewGroupLabel = currentLang === 'es' ? 'Ver grupo' : 'View Group';
+            return `
+                <button type="button" onclick="openGroup('${escapeHTML(group.id)}')" class="mb-3 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                    ${cover ? `<img src="${escapeHTML(cover)}" alt="" class="h-24 w-28 flex-shrink-0 object-cover sm:w-36" loading="lazy">` : '<span aria-hidden="true" class="h-24 w-28 flex-shrink-0 bg-gradient-to-br from-primary-100 to-emerald-50 sm:w-36"></span>'}
+                    <span class="flex min-w-0 flex-1 items-center gap-3 p-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-xl">${avatarHtml}</span>
+                        <span class="min-w-0">
+                            <span class="block text-[10px] font-bold uppercase tracking-wider text-primary-600">${groupLabel}</span>
+                            <span class="mt-1 block truncate text-xs font-bold leading-snug text-slate-900">${escapeHTML(name)}</span>
+                            <span class="mt-2 block text-[10px] font-semibold text-primary-700">${viewGroupLabel} <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></span>
                         </span>
                     </span>
                 </button>`;
@@ -16131,7 +16165,7 @@
                                 <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
                             </button>
                         </div>
-                            ${renderHomeFeedOrganizationCard(organization)}
+                            ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (postedInGroup && !(post.organizationId || post.organization_id || post.role === 'ngo') ? renderHomeFeedGroupCard(postedInGroup) : '')}
                         <div class="flex items-center gap-3">
                             <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" onclick="openFeedAuthorProfile(event, '${escapeHTML(post.authorId || post.author_id || '')}', '${escapeHTML(post.organizationId || post.organization_id || '')}')" class="h-11 w-11 shrink-0 rounded-full object-cover cursor-pointer hover:opacity-90 transition-opacity ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">
                             <div class="min-w-0">
