@@ -16126,7 +16126,7 @@
             const organization = resolvedOrgId
                 ? (getNGODirectoryEntries().find(item => String(item.id) === String(resolvedOrgId)) || (typeof post.organization === 'object' && post.organization ? post.organization : null))
                 : (typeof post.organization === 'object' && post.organization ? post.organization : null);
-            const image = post.image || project?.coverImage || organization?.coverImage;
+            const image = post.image || project?.coverImage || '';
             // Check multiple possible fields for multi-image arrays before falling back to single image
             const postImages = (Array.isArray(post.mediaUrls) && post.mediaUrls.length
                 ? post.mediaUrls
@@ -16213,7 +16213,7 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                             ${renderCommunityTranslation(`feed-post-${post.id}`, content, 'mt-3 break-words whitespace-pre-wrap text-sm leading-relaxed text-slate-700')}
                         ` : renderCommunityTranslation(`feed-post-${post.id}`, content, 'mt-4 break-words whitespace-pre-wrap text-sm leading-relaxed text-slate-700')}
                     </div>
-                    ${repostedPost || event || project || organization ? '' : post.mediaType === 'video'
+                    ${repostedPost || event || project ? '' : post.mediaType === 'video'
                         ? `<video src="${escapeHTML(post.mediaUrl || image)}" controls class="mt-4 max-h-[28rem] w-full bg-slate-100"></video>`
                         : renderHomeFeedPostImages(postImages, extractYouTubeVideoId(content) ? '' : (post.mediaUrl || image))}
                     ${renderYouTubeEmbed(content)}
