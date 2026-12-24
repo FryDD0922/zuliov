@@ -16158,14 +16158,7 @@
             return `
                 <article id="home-feed-post-${escapeHTML(post.id)}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-subtle">
                     <div class="px-4 pt-4 sm:px-5">
-                        <div class="mb-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
-                            <span class="shrink-0">${t('home_feed_posted_in')}</span>
-                            <button type="button" onclick="openGroup('${escapeHTML(postedInGroup.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(postedInGroup, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
-                                <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover" loading="lazy">
-                                <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
-                            </button>
-                        </div>
-                            ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (postedInGroup && !(post.organizationId || post.organization_id || post.role === 'ngo') ? renderHomeFeedGroupCard(postedInGroup) : '')}
+${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (postedInGroup && !(post.organizationId || post.organization_id || post.role === 'ngo') ? renderHomeFeedGroupCard(postedInGroup) : '')}
                         <div class="flex items-center gap-3">
                             <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" onclick="openFeedAuthorProfile(event, '${escapeHTML(post.authorId || post.author_id || '')}', '${escapeHTML(post.organizationId || post.organization_id || '')}')" class="h-11 w-11 shrink-0 rounded-full object-cover cursor-pointer hover:opacity-90 transition-opacity ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">
                             <div class="min-w-0">
