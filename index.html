@@ -3315,6 +3315,13 @@
             `;
         }
 
+        
+window.ZULIOV_COUNTRY_HELPERS = window.ZULIOV_COUNTRY_HELPERS || {};
+if (typeof COUNTRY_CODES !== 'undefined') window.ZULIOV_COUNTRY_HELPERS.codes = COUNTRY_CODES;
+if (typeof countryName === 'function') window.ZULIOV_COUNTRY_HELPERS.name = countryName;
+if (typeof countryFlagImageMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flagImg = countryFlagImageMarkup;
+if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag = countryFlagMarkup;
+
         function renderGroupCountryOptions(selectedCode = '', searchTerm = '') {
             const query = normalizeProjectSearch(searchTerm);
             const options = COUNTRY_CODES.map(code => ({ code, name: countryName(code) }))
@@ -13050,7 +13057,7 @@
                         if (!postRow) return;
                         const [groupResult, authorResult] = await Promise.all([
                             postRow.group_id
-                                ? window.supabaseClient.from('groups').select('id, creator_id, name, category, country, privacy, is_hidden, avatar_url, cover_url, status').eq('id', postRow.group_id).maybeSingle()
+                                ? window.supabaseClient.from('groups').select('id, creator_id, name, category, country, post_tags, privacy, is_hidden, avatar_url, cover_url, status').eq('id', postRow.group_id).maybeSingle()
                                 : Promise.resolve({ data: null, error: null }),
                             postRow.author_id
                                 ? window.supabaseClient.from('profiles').select('id, first_name, last_name, username, avatar_url, role').eq('id', postRow.author_id).maybeSingle()
@@ -13940,7 +13947,7 @@
                 if (missingPostGroupIds.length) {
                     const { data, error } = await window.supabaseClient
                         .from('groups')
-                        .select('id, creator_id, name, category, country, privacy, is_hidden, avatar_url, cover_url, status')
+                        .select('id, creator_id, name, category, country, post_tags, privacy, is_hidden, avatar_url, cover_url, status')
                         .in('id', missingPostGroupIds);
                     if (error) throw error;
                     postGroupRows = data || [];
@@ -14082,7 +14089,7 @@
                 try {
                     const { data: managedGroups, error: managedGroupsError } = await window.supabaseClient
                         .from('groups')
-                        .select('id, creator_id, name, category, country, privacy, is_hidden, avatar_url, cover_url, status')
+                        .select('id, creator_id, name, category, country, post_tags, privacy, is_hidden, avatar_url, cover_url, status')
                         .eq('creator_id', user.id);
                     if (managedGroupsError) throw managedGroupsError;
                     (managedGroups || []).forEach(row => {
@@ -14891,7 +14898,26 @@
                             `).join('')}
                         </div>
                         <p id="home-feed-image-count" aria-live="polite" class="mt-2 text-right text-xs text-slate-500">${composerImageUrls.length} / ${MAX_POST_IMAGES} ${currentLang === 'es' ? 'imágenes' : 'images'}</p>
-                        <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+                                                <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2">
+                            <input type="hidden" id="home-feed-post-tag-select" name="post_tag" value="${escapeHTML(state.homeFeedSelectedTag || 'general')}">
+                            <input type="hidden" id="home-feed-post-country-select" name="post_country" value="${escapeHTML(state.homeFeedSelectedCountry || state.feedCountryFilter || '')}">
+                            <button type="button" id="home-feed-tag-picker-btn"  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-primary-300 hover:bg-primary-50/50">
+                                <i class="fa-solid fa-tag text-primary-600" aria-hidden="true"></i>
+                                <span>Etiqueta:</span>
+                                <span id="home-feed-tag-picker-label" class="font-bold text-primary-700">${escapeHTML(resolvePostTagMeta({ tag: state.homeFeedSelectedTag || 'general' }, state.groups.find(g => String(g.id) === String(state.homeFeedDestinationGroupId || '')) || null).label)}</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" id="home-feed-country-picker-btn"  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-primary-300 hover:bg-primary-50/50">
+                                <span id="home-feed-country-picker-label">${(() => {
+                                    const code = state.homeFeedSelectedCountry || state.feedCountryFilter || '';
+                                    if (!code) return '🌍 País (opcional)';
+                                    const m = resolveCountryMeta(code);
+                                    return `${m.flag} ${escapeHTML(m.name)}`;
+                                })()}</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400" aria-hidden="true"></i>
+                            </button>
+                        </div>
+<div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
                             <div class="flex items-center">
                                 <label for="home-feed-image-input" class="inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 focus-within:ring-2 focus-within:ring-primary-400">
                                     <i class="fa-regular fa-image" aria-hidden="true"></i>${t('home_feed_add_media')}
@@ -15174,6 +15200,10 @@
             try {
                 const form = event.currentTarget;
                 const destinations = getSelectedHomeFeedDestinations();
+                const selectedMeta = readSelectedPostTagAndCountry(destinations[0]?.id || destinations[0]);
+                state.homeFeedSelectedTag = selectedMeta.tag;
+                (window.rememberRecentPostTag ? window.rememberRecentPostTag(selectedMeta.tag) : null);
+                state.homeFeedSelectedCountry = selectedMeta.country || '';
                 if (!destinations.length) {
                     state.homeFeedDestinationError = true;
                     renderApp();
@@ -15676,7 +15706,7 @@
             let groups = [];
             if (groupIds.length) {
                 const { data, error } = await window.supabaseClient.from('groups')
-                    .select('id, creator_id, name, category, country, privacy, is_hidden, avatar_url, cover_url, status')
+                    .select('id, creator_id, name, category, country, post_tags, privacy, is_hidden, avatar_url, cover_url, status')
                     .in('id', groupIds);
                 if (error) throw error;
                 groups = data || [];
@@ -16118,6 +16148,171 @@
             </div>`;
         }
 
+
+        const STANDARD_POST_TAGS = [
+            { id: 'general', label: 'General', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
+            { id: 'update', label: 'Update', tone: 'bg-sky-50 text-sky-700 border-sky-200' },
+            { id: 'question', label: 'Question', tone: 'bg-amber-50 text-amber-700 border-amber-200' },
+            { id: 'project', label: 'Project', tone: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+        ];
+
+        const POST_COUNTRY_OPTIONS = [
+            { code: 'VE', name: 'Venezuela', flag: '🇻🇪' },
+            { code: 'CO', name: 'Colombia', flag: '🇨🇴' },
+            { code: 'MX', name: 'México', flag: '🇲🇽' },
+            { code: 'AR', name: 'Argentina', flag: '🇦🇷' },
+            { code: 'CL', name: 'Chile', flag: '🇨🇱' },
+            { code: 'PE', name: 'Perú', flag: '🇵🇪' },
+            { code: 'EC', name: 'Ecuador', flag: '🇪🇨' },
+            { code: 'BR', name: 'Brasil', flag: '🇧🇷' },
+            { code: 'ES', name: 'España', flag: '🇪🇸' },
+            { code: 'US', name: 'Estados Unidos', flag: '🇺🇸' }
+        ];
+
+        const CUSTOM_TAG_TONES = [
+            'bg-violet-50 text-violet-700 border-violet-200',
+            'bg-teal-50 text-teal-700 border-teal-200',
+            'bg-indigo-50 text-indigo-700 border-indigo-200',
+            'bg-rose-50 text-rose-700 border-rose-200'
+        ];
+
+        function normalizePostTagId(raw) {
+            const val = String(raw || 'general').trim().toLowerCase();
+            return val || 'general';
+        }
+
+        function getGroupCustomTags(group) {
+            const raw = group?.post_tags ?? group?.postTags ?? [];
+            if (!Array.isArray(raw)) return [];
+            return raw
+                .map((item, idx) => {
+                    if (typeof item === 'string') {
+                        const label = item.trim();
+                        if (!label) return null;
+                        return {
+                            id: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                            label,
+                            tone: CUSTOM_TAG_TONES[idx % CUSTOM_TAG_TONES.length]
+                        };
+                    }
+                    if (item && typeof item === 'object' && item.label) {
+                        const label = String(item.label).trim();
+                        if (!label) return null;
+                        return {
+                            id: normalizePostTagId(item.id || label),
+                            label,
+                            tone: item.tone || CUSTOM_TAG_TONES[idx % CUSTOM_TAG_TONES.length]
+                        };
+                    }
+                    return null;
+                })
+                .filter(Boolean);
+        }
+
+        function getAvailablePostTags(group) {
+            const custom = getGroupCustomTags(group);
+            const seen = new Set(STANDARD_POST_TAGS.map(t => t.id));
+            const merged = [...STANDARD_POST_TAGS];
+            for (const tag of custom) {
+                if (!seen.has(tag.id)) {
+                    seen.add(tag.id);
+                    merged.push(tag);
+                }
+            }
+            return merged;
+        }
+
+        function resolvePostTagMeta(post, group) {
+            const tagId = normalizePostTagId(post?.tag || post?.flair || 'general');
+            const pool = getAvailablePostTags(group);
+            return pool.find(t => t.id === tagId || t.label.toLowerCase() === tagId)
+                || STANDARD_POST_TAGS[0];
+        }
+
+        function resolveCountryMeta(codeOrName) {
+            if (!codeOrName) return null;
+            const needle = String(codeOrName).trim().toUpperCase();
+            return POST_COUNTRY_OPTIONS.find(
+                c => c.code === needle || c.name.toUpperCase() === needle
+            ) || { code: needle, name: codeOrName, flag: '🌍' };
+        }
+
+        function renderPostTagBadges(post, group) {
+            const tagMeta = resolvePostTagMeta(post, group);
+            const countryMeta = resolveCountryMeta(post?.country);
+            const tagBadge = `<span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide ${tagMeta.tone}">${escapeHTML(tagMeta.label)}</span>`;
+            const countryBadge = countryMeta
+                ? `<button type="button" onclick="setHomeFeedCountryFilter('${escapeHTML(countryMeta.code)}')" class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100">${countryMeta.flag} ${escapeHTML(countryMeta.name)}</button>`
+                : '';
+            return `<div class="mb-2 flex flex-wrap items-center gap-1.5">${tagBadge}${countryBadge}</div>`;
+        }
+
+        function renderPostTagOptionsHTML(group, selectedTag = 'general') {
+            const current = normalizePostTagId(selectedTag);
+            return getAvailablePostTags(group)
+                .map(t => `<option value="${escapeHTML(t.id)}" ${t.id === current ? 'selected' : ''}>${escapeHTML(t.label)}</option>`)
+                .join('');
+        }
+
+        function renderPostCountryOptionsHTML(selectedCountry = '') {
+            const current = String(selectedCountry || '').trim().toUpperCase();
+            const opts = [`<option value="">Global / Sin país</option>`];
+            for (const c of POST_COUNTRY_OPTIONS) {
+                opts.push(`<option value="${c.code}" ${c.code === current ? 'selected' : ''}>${c.flag} ${escapeHTML(c.name)}</option>`);
+            }
+            return opts.join('');
+        }
+
+        function setHomeFeedCountryFilter(code) {
+            state.feedCountryFilter = (code || '').trim().toUpperCase();
+            const canvas = document.getElementById('app-canvas') || document.querySelector('main');
+            if (canvas && typeof renderHomeFeed === 'function') {
+                renderHomeFeed(canvas);
+            }
+        }
+
+        async function addGroupCustomTag(groupId, rawLabel) {
+            const label = String(rawLabel || '').trim();
+            if (!label) return;
+            const group = state.groups.find(g => String(g.id) === String(groupId));
+            if (!group) return;
+            const current = getGroupCustomTags(group);
+            const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            if (current.some(t => t.id === id || t.label.toLowerCase() === label.toLowerCase())) return;
+            const next = [...current, { id, label, tone: CUSTOM_TAG_TONES[current.length % CUSTOM_TAG_TONES.length] }];
+            group.post_tags = next;
+            if (window.supabaseClient) {
+                await window.supabaseClient.from('groups').update({ post_tags: next }).eq('id', group.id);
+            }
+            if (typeof renderGroupSettingsModal === 'function') renderGroupSettingsModal(group.id);
+        }
+
+        async function removeGroupCustomTag(groupId, tagId) {
+            const group = state.groups.find(g => String(g.id) === String(groupId));
+            if (!group) return;
+            const next = getGroupCustomTags(group).filter(t => t.id !== tagId);
+            group.post_tags = next;
+            if (window.supabaseClient) {
+                await window.supabaseClient.from('groups').update({ post_tags: next }).eq('id', group.id);
+            }
+            if (typeof renderGroupSettingsModal === 'function') renderGroupSettingsModal(group.id);
+        }
+
+
+        function readSelectedPostTagAndCountry(groupId) {
+            const group = state.groups.find(g => String(g.id) === String(groupId));
+            const validTags = new Set(getAvailablePostTags(group).map(t => t.id));
+            const tagEl = document.getElementById('home-feed-post-tag-select')
+                || document.getElementById('group-post-tag-select');
+            const countryEl = document.getElementById('home-feed-post-country-select')
+                || document.getElementById('group-post-country-select');
+            const rawTag = normalizePostTagId(tagEl?.value || 'general');
+            const tag = validTags.has(rawTag) ? rawTag : 'general';
+            const rawCountry = String(countryEl?.value || '').trim().toUpperCase();
+            const country = rawCountry || null;
+            return { tag, country };
+        }
+
         function renderHomeFeedPost(group, post) {
             if (!group?.id) return '';
             const content = postContent(post);
@@ -16160,6 +16355,7 @@
                 <article id="home-feed-post-${escapeHTML(post.id)}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-subtle">
                     <div class="px-4 pt-4 sm:px-5">
 ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (postedInGroup && !(post.organizationId || post.organization_id || post.organization || post.role === 'ngo') ? renderHomeFeedGroupCard(postedInGroup) : '')}
+                        ${renderPostTagBadges(post, postedInGroup)}
                         <div class="flex items-center gap-3">
                             <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" onclick="openFeedAuthorProfile(event, '${escapeHTML(post.authorId || post.author_id || '')}', '${escapeHTML(post.organizationId || post.organization_id || '')}')" class="h-11 w-11 shrink-0 rounded-full object-cover cursor-pointer hover:opacity-90 transition-opacity ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">
                             <div class="min-w-0">
@@ -18102,7 +18298,32 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                 request.groupId === group.id && request.status === 'pending'
             );
             const groupChannelUrls = getGroupChannelUrls(group);
-            container.innerHTML = `
+            
+            const canManageGroupTags = typeof isGroupAdminOrModerator === 'function'
+                ? isGroupAdminOrModerator(group)
+                : (String(group.creator_id || group.creatorId || '') === String(state.currentUser?.id || ''));
+            const customTags = getGroupCustomTags(group);
+            const groupTagsAdminSection = canManageGroupTags ? `
+                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <div class="mb-2 flex items-center justify-between">
+                        <p class="text-xs font-bold text-slate-800">Etiquetas personalizadas del grupo (solo admins)</p>
+                        <span class="text-[10px] text-slate-500">Estándar: General, Update, Question, Project</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <input id="new-group-tag-input" type="text" maxlength="28" placeholder="Ej: Logística, Voluntariado..." class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800">
+                        <button type="button" onclick="const inp = document.getElementById('new-group-tag-input'); addGroupCustomTag('${escapeHTML(group.id)}', inp?.value || '');" class="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700">Agregar</button>
+                    </div>
+                    <div class="mt-2.5 flex flex-wrap gap-1.5">
+                        ${customTags.length ? customTags.map(tag => `
+                            <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${tag.tone}">
+                                ${escapeHTML(tag.label)}
+                                <button type="button" aria-label="Eliminar etiqueta" onclick="removeGroupCustomTag('${escapeHTML(group.id)}', '${escapeHTML(tag.id)}')" class="text-current/70 hover:text-current">&times;</button>
+                            </span>
+                        `).join('') : `<span class="text-[11px] text-slate-400">Aún no hay etiquetas personalizadas.</span>`}
+                    </div>
+                </div>
+            ` : '';
+container.innerHTML = `
                 <div class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="group-settings-title" onclick="if (event.target === event.currentTarget) closeModal()">
                     <section class="my-auto max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-floating sm:p-6" onclick="event.stopPropagation()">
                         <header class="flex items-start justify-between gap-4">
@@ -18191,7 +18412,8 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                                     </article>
                                 `).join('') : `<p class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">${t('group_request_empty')}</p>`}
                             </div>
-                        </section>
+                        ${groupTagsAdminSection}
+                    </section>
                     </section>
                 </div>`;
             updateGroupHandleField('edit-group-handle', 'edit-group-handle-error', 'save-group-settings', group.id);
@@ -19336,6 +19558,7 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                     author_id: user.id,
                     organization_id: state.currentUser?.role === 'ngo' ? state.currentUser.id : null,
                     group_id: groupId,
+                    ...readSelectedPostTagAndCountry(groupId),
                     content: text,
                     media_url: mediaUrl,
                     media_type: mediaType,
@@ -21050,6 +21273,8 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                         author_id: user.id,
                         group_id: destination.id,
                         organization_id: null,
+                        tag: 'general',
+                        country: null,
                         content: `${entityLabel}: ${entity.name} (${entity.handle || entity.id})\\n${shareUrl}`
                     })
                     .select('id, author_id, group_id, content, media_url, media_type, created_at')
@@ -24827,6 +25052,8 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                         .insert(selectedGroups.map(targetGroup => ({
                             author_id: user.id,
                             group_id: targetGroup.id,
+                            tag: 'project',
+                            country: project?.country ? String(project.country).trim().toUpperCase() : null,
                             content,
                             media_url: mediaUrl,
                             media_type: mediaUrl ? 'image' : null
@@ -26277,5 +26504,318 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
             }
         }
     </script>
+<script id="zuliov-picker-runtime">
+(function () {
+    const RECENT_TAGS_STORAGE_KEY = 'zuliov_recent_post_tags_v1';
+
+    function esc(v) {
+        if (typeof window.escapeHTML === 'function') return window.escapeHTML(String(v ?? ''));
+        return String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function normTag(v) {
+        if (typeof window.normalizePostTagId === 'function') return window.normalizePostTagId(v);
+        return String(v || 'general').trim().toLowerCase() || 'general';
+    }
+
+    function getRecentTags() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(RECENT_TAGS_STORAGE_KEY) || '[]');
+            return Array.isArray(parsed) ? parsed.map(normTag).slice(0, 6) : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function rememberTag(tagId) {
+        const norm = normTag(tagId);
+        const next = [norm, ...getRecentTags().filter(id => id !== norm)].slice(0, 6);
+        try { localStorage.setItem(RECENT_TAGS_STORAGE_KEY, JSON.stringify(next)); } catch (_) {}
+    }
+
+    function getTargetGroup() {
+        const st = window.state;
+        const groups = (st && Array.isArray(st.groups)) ? st.groups : [];
+        const dests = typeof window.getSelectedHomeFeedDestinations === 'function' ? window.getSelectedHomeFeedDestinations() : [];
+        const first = dests && dests[0];
+        const id = (first && (first.id || first.groupId)) || first || (st ? st.homeFeedDestinationGroupId : '') || '';
+        return groups.find(g => String(g.id) === String(id)) || null;
+    }
+
+    function ensureOverlay() {
+        let el = document.getElementById('zuliov-tag-country-picker-modal');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'zuliov-tag-country-picker-modal';
+            el.className = 'fixed inset-0 z-[9999] hidden items-center justify-center bg-slate-950/60 p-4';
+            el.style.display = 'none';
+            el.addEventListener('click', (e) => { if (e.target === el) closePostPickerModal(); });
+            document.body.appendChild(el);
+        }
+        return el;
+    }
+
+    function closePostPickerModal() {
+        const el = document.getElementById('zuliov-tag-country-picker-modal');
+        if (el) {
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+            el.style.display = 'none';
+        }
+    }
+
+    function selectPickerTag(tagId) {
+        const norm = normTag(tagId);
+        if (window.state) window.state.homeFeedSelectedTag = norm;
+        rememberTag(norm);
+        const input = document.getElementById('home-feed-post-tag-select');
+        if (input) input.value = norm;
+        const group = getTargetGroup();
+        const labelEl = document.getElementById('home-feed-tag-picker-label');
+        if (labelEl) {
+            const meta = typeof window.resolvePostTagMeta === 'function' ? window.resolvePostTagMeta({ tag: norm }, group) : { label: norm };
+            labelEl.textContent = meta.label || norm;
+        }
+        closePostPickerModal();
+    }
+
+    function renderTagLists(filterQuery) {
+        const group = getTargetGroup();
+        const std = (Array.isArray(window.STANDARD_POST_TAGS) && window.STANDARD_POST_TAGS.length)
+            ? window.STANDARD_POST_TAGS
+            : [
+                { id: 'general', label: 'General', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
+                { id: 'update', label: 'Update', tone: 'bg-sky-50 text-sky-700 border-sky-200' },
+                { id: 'question', label: 'Question', tone: 'bg-amber-50 text-amber-700 border-amber-200' },
+                { id: 'project', label: 'Project', tone: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+            ];
+        const custom = typeof window.getGroupCustomTags === 'function' ? window.getGroupCustomTags(group) : [];
+        const available = typeof window.getAvailablePostTags === 'function' ? window.getAvailablePostTags(group) : [...custom, ...std];
+        const customIds = new Set(custom.map(t => t.id));
+        const recentIds = getRecentTags();
+        const q = String(filterQuery || '').trim().toLowerCase();
+        const matches = (t) => !q || String(t.label || '').toLowerCase().includes(q) || String(t.id || '').toLowerCase().includes(q);
+
+        const recentTags = recentIds.map(id => available.find(t => t.id === id)).filter(t => t && matches(t));
+        const customTags = available.filter(t => customIds.has(t.id) && matches(t));
+        const standardTags = available.filter(t => !customIds.has(t.id) && matches(t));
+        const current = normTag(document.getElementById('home-feed-post-tag-select')?.value || (window.state && window.state.homeFeedSelectedTag) || 'general');
+
+        const chips = (list) => list.map(t => {
+            const active = t.id === current;
+            return `<button type="button" data-pick-tag="${esc(t.id)}" class="inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-bold transition ${t.tone || 'bg-slate-100 text-slate-700 border-slate-200'} ${active ? 'ring-2 ring-primary-500 ring-offset-1' : 'hover:brightness-95'}">${esc(t.label)}</button>`;
+        }).join('');
+
+        const container = document.getElementById('picker-tag-lists');
+        if (!container) return;
+        container.innerHTML = `
+            ${recentTags.length ? `<div><p class="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Recientes</p><div class="flex flex-wrap gap-1.5">${chips(recentTags)}</div></div>` : ''}
+            ${customTags.length ? `<div><p class="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-primary-600">Del grupo</p><div class="flex flex-wrap gap-1.5">${chips(customTags)}</div></div>` : ''}
+            <div><p class="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Estándar</p><div class="flex flex-wrap gap-1.5">${chips(standardTags.length ? standardTags : [std[0]])}</div></div>
+        `;
+        container.querySelectorAll('[data-pick-tag]').forEach(btn => {
+            btn.addEventListener('click', () => selectPickerTag(btn.getAttribute('data-pick-tag')));
+        });
+    }
+
+    function openPostTagPickerModal() {
+        const group = getTargetGroup();
+        const modal = ensureOverlay();
+        modal.innerHTML = `
+            <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Elegir etiqueta</h3>
+                        <p class="text-[11px] text-slate-500">${group ? `Grupo: ${esc(group.name || '')}` : 'Etiquetas estándar del feed'}</p>
+                    </div>
+                    <button type="button" id="picker-close-btn" class="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700">&times;</button>
+                </div>
+                <div class="mt-3">
+                    <input id="picker-tag-search" type="text" placeholder="Buscar etiqueta..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-primary-400 focus:bg-white">
+                </div>
+                <div id="picker-tag-lists" class="mt-4 max-h-72 space-y-4 overflow-y-auto pr-1"></div>
+            </div>`;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        modal.style.display = 'flex';
+        document.getElementById('picker-close-btn')?.addEventListener('click', closePostPickerModal);
+        const search = document.getElementById('picker-tag-search');
+        search?.addEventListener('input', (e) => renderTagLists(e.target.value));
+        renderTagLists('');
+        search?.focus();
+    }
+
+    function selectPickerCountry(code) {
+        const norm = String(code || '').trim().toUpperCase();
+        if (window.state) window.state.homeFeedSelectedCountry = norm;
+        const input = document.getElementById('home-feed-post-country-select');
+        if (input) input.value = norm;
+        const labelEl = document.getElementById('home-feed-country-picker-label');
+        if (labelEl) {
+            if (!norm) labelEl.textContent = '🌍 País (opcional)';
+            else {
+                const m = typeof window.resolveCountryMeta === 'function' ? window.resolveCountryMeta(norm) : { flag: '🏳️', name: norm };
+                labelEl.innerHTML = `${m.flag} ${esc(m.name)}`;
+            }
+        }
+        closePostPickerModal();
+    }
+
+    function getAllCountryOptions() {
+        const helpers = window.ZULIOV_COUNTRY_HELPERS || {};
+        const codes = (typeof COUNTRY_CODES !== 'undefined' && Array.isArray(COUNTRY_CODES))
+            ? COUNTRY_CODES
+            : (Array.isArray(helpers.codes) ? helpers.codes : null);
+        const nameFn = (typeof countryName === 'function') ? countryName : helpers.name;
+        const flagImgFn = (typeof countryFlagImageMarkup === 'function') ? countryFlagImageMarkup : helpers.flagImg;
+
+        if (Array.isArray(codes) && codes.length > 50) {
+            const lang = (typeof currentLang !== 'undefined') ? currentLang : 'es';
+            return codes
+                .map(raw => {
+                    const code = String(raw || '').trim().toUpperCase();
+                    if (!code) return null;
+                    const name = typeof nameFn === 'function' ? nameFn(code, lang) : code;
+                    const badgeHtml = typeof flagImgFn === 'function' ? flagImgFn(code) : '';
+                    return { code, name: name || code, flag: '', badgeHtml };
+                })
+                .filter(Boolean);
+        }
+
+        if (Array.isArray(window.ZULIOV_FULL_COUNTRIES) && window.ZULIOV_FULL_COUNTRIES.length > 50) {
+            return window.ZULIOV_FULL_COUNTRIES;
+        }
+
+        if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+            const dn = new Intl.DisplayNames(['es', 'en'], { type: 'region' });
+            const out = [];
+            for (let i = 65; i <= 90; i++) {
+                for (let j = 65; j <= 90; j++) {
+                    const code = String.fromCharCode(i, j);
+                    if (code === 'QO' || code === 'ZZ' || code === 'XA' || code === 'XB') continue;
+                    const name = dn.of(code);
+                    if (name && name !== code && !/^Unknown Region$/i.test(name)) {
+                        out.push({
+                            code,
+                            name,
+                            flag: String.fromCodePoint(127397 + i, 127397 + j),
+                            badgeHtml: ''
+                        });
+                    }
+                }
+            }
+            out.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+            return out;
+        }
+        return [];
+    }
+
+    function renderCountryList(filterQuery) {
+        const countries = getAllCountryOptions();
+        const q = String(filterQuery || '').trim().toLowerCase();
+        const current = String(document.getElementById('home-feed-post-country-select')?.value || (window.state && window.state.homeFeedSelectedCountry) || '').trim().toUpperCase();
+        const list = countries.filter(c =>
+            !q ||
+            String(c.name || '').toLowerCase().includes(q) ||
+            String(c.code || '').toLowerCase().includes(q)
+        );
+        const container = document.getElementById('picker-country-list');
+        if (!container) return;
+        container.innerHTML = `
+            <button type="button" data-pick-country="" class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold ${!current ? 'bg-primary-50 text-primary-700' : 'text-slate-700 hover:bg-slate-50'}">
+                <span>🌍 Global / Sin país</span>
+                ${!current ? '<i class="fa-solid fa-check"></i>' : ''}
+            </button>
+            ${list.map(c => {
+                const active = c.code === current;
+                const icon = c.badgeHtml
+                    ? c.badgeHtml
+                    : (c.flag
+                        ? `<span>${c.flag}</span>`
+                        : `<span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700">${esc(c.code)}</span>`);
+                return `<button type="button" data-pick-country="${esc(c.code)}" class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold ${active ? 'bg-primary-50 text-primary-700' : 'text-slate-700 hover:bg-slate-50'}">
+                    <span class="flex items-center gap-2">${icon}<span>${esc(c.name)}</span></span>
+                    <span class="text-[10px] text-slate-400">${esc(c.code)}</span>
+                </button>`;
+            }).join('')}
+        `;
+        container.querySelectorAll('[data-pick-country]').forEach(btn => {
+            btn.addEventListener('click', () => selectPickerCountry(btn.getAttribute('data-pick-country')));
+        });
+    }
+
+    function openPostCountryPickerModal() {
+        const modal = ensureOverlay();
+        modal.innerHTML = `
+            <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900">País (opcional)</h3>
+                    <button type="button" id="picker-close-btn" class="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700">&times;</button>
+                </div>
+                <div class="mt-3">
+                    <input id="picker-country-search" type="text" placeholder="Buscar país o código (VE, CO, MX...)" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-primary-400 focus:bg-white">
+                </div>
+                <div id="picker-country-list" class="mt-3 max-h-64 space-y-1 overflow-y-auto pr-1"></div>
+            </div>`;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        modal.style.display = 'flex';
+        document.getElementById('picker-close-btn')?.addEventListener('click', closePostPickerModal);
+        const search = document.getElementById('picker-country-search');
+        search?.addEventListener('input', (e) => renderCountryList(e.target.value));
+        renderCountryList('');
+        search?.focus();
+    }
+
+    window.openPostTagPickerModal = openPostTagPickerModal;
+    window.openPostCountryPickerModal = openPostCountryPickerModal;
+    window.closePostPickerModal = closePostPickerModal;
+    window.selectPickerTag = selectPickerTag;
+    window.selectPickerCountry = selectPickerCountry;
+
+    document.addEventListener('click', (e) => {
+        const tagBtn = e.target.closest('#home-feed-tag-picker-btn, [data-zuliov-picker="tag"]');
+        if (tagBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            openPostTagPickerModal();
+            return;
+        }
+        const countryBtn = e.target.closest('#home-feed-country-picker-btn, [data-zuliov-picker="country"]');
+        if (countryBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            openPostCountryPickerModal();
+        }
+    }, true);
+})();
+</script>
+
+<script id="zuliov-recent-tags-bridge">
+(function () {
+    const KEY = 'zuliov_recent_post_tags_v1';
+    function norm(tagId) {
+        if (typeof window.normalizePostTagId === 'function') return window.normalizePostTagId(tagId);
+        return String(tagId || 'general').trim().toLowerCase() || 'general';
+    }
+    function getRecent() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
+            return Array.isArray(raw) ? raw.map(norm).slice(0, 6) : [];
+        } catch (_) {
+            return [];
+        }
+    }
+    function rememberRecentPostTag(tagId) {
+        const current = norm(tagId);
+        const next = [current, ...getRecent().filter(id => id !== current)].slice(0, 6);
+        try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (_) {}
+        return next;
+    }
+    window.getRecentPostTagIds = window.getRecentPostTagIds || getRecent;
+    window.rememberRecentPostTag = rememberRecentPostTag;
+})();
+</script>
+
 </body>
 </html>
