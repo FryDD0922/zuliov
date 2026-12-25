@@ -13051,6 +13051,138 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 </div>`;
         }
 
+        // ── Global pagination scope (accessible from renderHomeFeed & #home-feed-infinite-sentinel) ──
+        let homeFeedObserver = null;
+
+        async function loadMoreHomeFeedPosts() {
+            if (!window.supabaseClient || state.supabaseFeedLoadingMore || !state.supabaseFeedHasMore) return;
+            const pageSize = state.supabaseFeedPageSize || 30;
+            const from = state.supabaseFeedOffset ?? (state.supabaseFeedPosts?.length || 0);
+            const to = from + pageSize - 1;
+            state.supabaseFeedLoadingMore = true;
+            renderHomeFeedInfiniteControls();
+            try {
+                const { data: { user } } = await window.supabaseClient.auth.getUser().catch(() => ({ data: { user: null } }));
+                const { data: rawPosts, error: postsError } = await window.supabaseClient
+                    .from('posts')
+                    .select('id, author_id, group_id, organization_id, content, media_url, media_type, tag, country, created_at, is_official_update, dispatch_kind, dispatch_title, dispatch_pinned')
+                    .not('group_id', 'is', null)
+                    .order('created_at', { ascending: false })
+                    .range(from, to);
+                if (postsError) throw postsError;
+                const newRows = rawPosts || [];
+                state.supabaseFeedOffset = from + newRows.length;
+                state.supabaseFeedHasMore = newRows.length === pageSize;
+                if (!newRows.length) return;
+                const existingIds = new Set((state.supabaseFeedPosts || []).map(p => String(p.id)));
+                const posts = newRows.filter(row => !existingIds.has(String(row.id)));
+                if (!posts.length) return;
+                const postIds = posts.map(post => post.id);
+                const authorIds = [...new Set(posts.map(post => post.author_id).filter(Boolean))];
+                const groupIds = [...new Set(posts.map(post => post.group_id).filter(Boolean))];
+                const [groupsRes, likesRes, commentsRes] = await Promise.all([
+                    window.supabaseClient.from('groups').select('id, creator_id, name, category, country, post_tags, privacy, is_hidden, avatar_url, cover_url, status').in('id', groupIds),
+                    window.supabaseClient.from('post_likes').select('post_id, user_id').in('post_id', postIds),
+                    window.supabaseClient.from('post_comments').select('id, post_id, author_id, content, created_at').in('post_id', postIds).order('created_at', { ascending: true })
+                ]);
+                if (groupsRes.error) throw groupsRes.error;
+                if (likesRes.error) throw likesRes.error;
+                if (commentsRes.error) throw commentsRes.error;
+                const comments = commentsRes.data || [];
+                comments.forEach(c => { if (c.author_id) authorIds.push(c.author_id); });
+                let profiles = [];
+                if (authorIds.length) {
+                    const { data: profRows, error: profError } = await window.supabaseClient.from('profiles').select('id, first_name, last_name, username, avatar_url, role').in('id', [...new Set(authorIds)]);
+                    if (profError) throw profError;
+                    profiles = profRows || [];
+                }
+                const profileById = new Map(profiles.map(p => [p.id, p]));
+                const groupById = new Map([
+                    ...(state.supabaseFeedGroups || []).map(g => [g.id, g]),
+                    ...(groupsRes.data || []).map(row => [row.id, { id: row.id, name: row.name, category: row.category || '', avatar: row.avatar_url || DEFAULT_GROUP_AVATAR, banner: row.cover_url || DEFAULT_GROUP_BANNER, createdBy: row.creator_id, creator_id: row.creator_id, status: row.status, isHidden: Boolean(row.is_hidden), managerIds: row.creator_id ? [row.creator_id] : [], visibility: row.privacy === 'private' ? 'Private' : 'Open' }])
+                ]);
+                const commentsByPost = new Map();
+                comments.forEach(comment => {
+                    const author = profileById.get(comment.author_id);
+                    const list = commentsByPost.get(comment.post_id) || [];
+                    list.push({ id: comment.id, postId: comment.post_id, authorId: comment.author_id, author: [author?.first_name, author?.last_name].filter(Boolean).join(' ') || author?.username || t('group_role_member'), authorPhoto: author?.avatar_url || '', text: comment.content, createdAt: Date.parse(comment.created_at) || 0, isSupabaseComment: true });
+                });
+                const likes = likesRes.data || [];
+                const reported = new Set(state.supabaseReportedContentIds || []);
+                const mapped = posts.map(row => {
+                    const author = profileById.get(row.author_id);
+                    const postLikes = likes.filter(l => l.post_id === row.id);
+                    const group = groupById.get(row.group_id);
+                    const mediaUrls = getHomeFeedPostMediaUrls(row.media_url, row.media_type);
+                    return { id: row.id, authorId: row.author_id, organizationId: row.organization_id || null, organization: null, author: [author?.first_name, author?.last_name].filter(Boolean).join(' ') || author?.username || t('group_role_member'), authorPhoto: author?.avatar_url || '', authorHandle: author?.username || '', authorProfile: author || null, role: author?.role || '', text: row.content || '', image: mediaUrls[0] || null, mediaUrls, mediaUrl: row.media_url, mediaType: row.media_type, groupId: row.group_id, group, groupName: group?.name || '', comments: commentsByPost.get(row.id) || [], likes: postLikes.length, likedByCurrentUser: Boolean(user?.id && postLikes.some(l => l.user_id === user.id)), reportedByCurrentUser: reported.has(`post:${row.id}`), tag: row.tag || 'general', country: row.country || null, createdAt: Date.parse(row.created_at) || 0, date: row.created_at ? new Date(row.created_at).toLocaleString(currentLang === 'es' ? 'es-ES' : 'en-US') : '', isSupabasePost: true, isOfficialUpdate: row.is_official_update === true, dispatchKind: row.dispatch_kind, dispatchTitle: row.dispatch_title, dispatchPinned: row.dispatch_pinned === true };
+                });
+                const seenFeedIds = new Set((state.supabaseFeedPosts || []).map(p => String(p.id)));
+                const uniqueMapped = mapped.filter(p => {
+                    const key = String(p.id);
+                    if (seenFeedIds.has(key)) return false;
+                    seenFeedIds.add(key);
+                    return true;
+                });
+                state.supabaseFeedPosts = [...(state.supabaseFeedPosts || []), ...uniqueMapped];
+                if (typeof renderApp === 'function') renderApp();
+            } catch (err) {
+                console.error('Unable to load more feed posts.', err);
+            } finally {
+                state.supabaseFeedLoadingMore = false;
+                renderHomeFeedInfiniteControls();
+            }
+        }
+
+        function renderHomeFeedInfiniteControls() {
+            const host = document.getElementById('home-feed-infinite-sentinel');
+            if (!host) return;
+            if (!state.supabaseFeedHasMore) {
+                host.innerHTML = `<p class="py-6 text-center text-xs text-slate-400">${currentLang === 'es' ? 'No hay más publicaciones por ahora.' : 'You are all caught up.'}</p>`;
+                return;
+            }
+            host.innerHTML = `
+                <div class="flex justify-center py-6">
+                    <button type="button" data-zuliov-load-more="1" ${state.supabaseFeedLoadingMore ? 'disabled' : ''} class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-primary-300 hover:text-primary-700 disabled:opacity-60">
+                        ${state.supabaseFeedLoadingMore ? (currentLang === 'es' ? 'Cargando más...' : 'Loading more...') : (currentLang === 'es' ? 'Cargar más publicaciones' : 'Load more posts')}
+                    </button>
+                </div>
+            `;
+            if (homeFeedObserver) homeFeedObserver.disconnect();
+            if (typeof IntersectionObserver !== 'undefined') {
+                homeFeedObserver = new IntersectionObserver(entries => {
+                    if (entries.some(e => e.isIntersecting)) loadMoreHomeFeedPosts();
+                }, { rootMargin: '400px 0px' });
+                homeFeedObserver.observe(host);
+            }
+        }
+        window.loadMoreHomeFeedPosts = loadMoreHomeFeedPosts;
+        window.renderHomeFeedInfiniteControls = renderHomeFeedInfiniteControls;
+
+        // Single click listener on load-more button + scroll fallback (attached once at document level)
+        (function setupHomeFeedLoadMoreListeners() {
+            if (window._homeFeedLoadMoreAttached) return;
+            window._homeFeedLoadMoreAttached = true;
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-zuliov-load-more="1"]');
+                if (!btn) return;
+                e.preventDefault();
+                loadMoreHomeFeedPosts();
+            }, { passive: true });
+            let scrollTimeout = null;
+            window.addEventListener('scroll', () => {
+                clearTimeout(scrollTimeout);
+                scrollTimeout = setTimeout(() => {
+                    const host = document.getElementById('home-feed-infinite-sentinel');
+                    if (!host) return;
+                    const rect = host.getBoundingClientRect();
+                    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+                    if (rect.top <= vh + 500 && !state.supabaseFeedLoadingMore) {
+                        loadMoreHomeFeedPosts();
+                    }
+                }, 150);
+            }, { passive: true });
+        })();
+
         async function openFeedPostFromActivity(groupId, postId) {
             closeHomeFeedActivityModal(false);
             selectedCommunityCategory = null;
