@@ -12798,7 +12798,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     const posts = [];
                     for (let offset = 0; ; offset += pageSize) {
                         const { data, error } = await window.supabaseClient.from('posts')
-                            .select('id, author_id, group_id, organization_id, content, media_url, media_type, created_at')
+                            .select('id, author_id, group_id, organization_id, content, media_url, media_type, tag, country, created_at')
                             .eq('author_id', user.id)
                             .order('created_at', { ascending: false })
                             .range(offset, offset + pageSize - 1);
@@ -12838,7 +12838,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 let activityPostRows = [];
                 if (missingPostIds.length) {
                     const { data, error } = await window.supabaseClient.from('posts')
-                        .select('id, author_id, group_id, organization_id, content, media_url, media_type, created_at')
+                        .select('id, author_id, group_id, organization_id, content, media_url, media_type, tag, country, created_at')
                         .in('id', missingPostIds);
                     if (error) throw error;
                     activityPostRows = data || [];
@@ -13049,7 +13049,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     }
                 }
                 window.supabaseClient.from('posts')
-                    .select('id, author_id, group_id, organization_id, content, media_url, media_type, created_at')
+                    .select('id, author_id, group_id, organization_id, content, media_url, media_type, tag, country, created_at')
                     .eq('id', postId)
                     .maybeSingle()
                     .then(async ({ data: postRow, error }) => {
@@ -13103,6 +13103,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                             likes: 0,
                             likedByCurrentUser: false,
                             reportedByCurrentUser: false,
+                            tag: postRow.tag || 'general',
+                            country: postRow.country || null,
                             createdAt: Date.parse(postRow.created_at) || 0,
                             date: postRow.created_at ? new Date(postRow.created_at).toLocaleString(currentLang === 'es' ? 'es-ES' : 'en-US') : '',
                             isSupabasePost: true,
@@ -13924,7 +13926,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                         ? window.supabaseClient.from('follows').select('following_id').eq('follower_id', user.id)
                         : Promise.resolve({ data: [], error: null }),
                     window.supabaseClient.from('posts')
-                        .select('id, author_id, group_id, organization_id, content, media_url, media_type, created_at, is_official_update, dispatch_kind, dispatch_title, dispatch_pinned')
+                        .select('id, author_id, group_id, organization_id, content, media_url, media_type, tag, country, created_at, is_official_update, dispatch_kind, dispatch_title, dispatch_pinned')
                         .not('group_id', 'is', null)
                         .order('created_at', { ascending: false })
                         .limit(50),
@@ -14073,6 +14075,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                         likes: postLikes.length,
                         likedByCurrentUser: postLikes.some(like => like.user_id === user.id),
                         reportedByCurrentUser: state.supabaseReportedContentIds.includes(`post:${row.id}`),
+                        tag: row.tag || 'general',
+                        country: row.country || null,
                         createdAt: Date.parse(row.created_at) || 0,
                         date: row.created_at ? new Date(row.created_at).toLocaleString(currentLang === 'es' ? 'es-ES' : 'en-US') : '',
                         isSupabasePost: true,
@@ -15302,9 +15306,11 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                                 group_id: destination.id,
                                 content: text,
                                 media_url: mediaUrl,
-                                media_type: mediaType
+                                media_type: mediaType,
+                                tag: selectedMeta.tag || 'general',
+                                country: selectedMeta.country || null
                             })))
-                            .select('id, author_id, organization_id, group_id, content, media_url, media_type, created_at');
+                            .select('id, author_id, organization_id, group_id, content, media_url, media_type, tag, country, created_at');
                     if (insertError) throw insertError;
                     if (!Array.isArray(createdPosts) || createdPosts.length !== destinations.length) {
                         throw new Error('Supabase did not return every created Community Feed post.');
@@ -15325,6 +15331,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                             mediaUrls: mediaType === 'image' ? mediaUrls : [],
                             mediaUrl,
                             mediaType,
+                            tag: createdPost.tag || selectedMeta.tag || 'general',
+                            country: createdPost.country || selectedMeta.country || null,
                             groupId: createdPost.group_id,
                             group: destination,
                             groupName: groupText(destination, 'name'),
@@ -16354,8 +16362,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             return `
                 <article id="home-feed-post-${escapeHTML(post.id)}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-subtle">
                     <div class="px-4 pt-4 sm:px-5">
+                        <div class="mb-2.5">${renderPostTagBadges(post, postedInGroup)}</div>
 ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (postedInGroup && !(post.organizationId || post.organization_id || post.organization || post.role === 'ngo') ? renderHomeFeedGroupCard(postedInGroup) : '')}
-                        ${renderPostTagBadges(post, postedInGroup)}
                         <div class="flex items-center gap-3">
                             <img src="${escapeHTML(post.authorPhoto || state.currentUser.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120')}" alt="" onclick="openFeedAuthorProfile(event, '${escapeHTML(post.authorId || post.author_id || '')}', '${escapeHTML(post.organizationId || post.organization_id || '')}')" class="h-11 w-11 shrink-0 rounded-full object-cover cursor-pointer hover:opacity-90 transition-opacity ${(post.organizationId || post.organization || post.role === 'ngo') ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-white' : ''}" loading="lazy">
                             <div class="min-w-0">
@@ -21277,7 +21285,7 @@ container.innerHTML = `
                         country: null,
                         content: `${entityLabel}: ${entity.name} (${entity.handle || entity.id})\\n${shareUrl}`
                     })
-                    .select('id, author_id, group_id, content, media_url, media_type, created_at')
+                    .select('id, author_id, group_id, content, media_url, media_type, tag, country, created_at')
                     .single();
                 if (error) throw error;
                 upsertSupabaseProfilePost(createdPost);
@@ -23805,7 +23813,7 @@ container.innerHTML = `
                 for (let offset = 0; ; offset += pageSize) {
                     const { data, error } = await window.supabaseClient
                         .from('posts')
-                        .select('id, author_id, group_id, content, media_url, media_type, created_at')
+                        .select('id, author_id, group_id, content, media_url, media_type, tag, country, created_at')
                         .eq('author_id', userId)
                         .order('created_at', { ascending: false })
                         .range(offset, offset + pageSize - 1);
@@ -25058,7 +25066,7 @@ container.innerHTML = `
                             media_url: mediaUrl,
                             media_type: mediaUrl ? 'image' : null
                         })))
-                        .select('id, author_id, group_id, content, media_url, media_type, created_at');
+                        .select('id, author_id, group_id, content, media_url, media_type, tag, country, created_at');
                     if (error) throw error;
                     (createdPosts || []).forEach(upsertSupabaseProfilePost);
                     closeBrowseRepostModal();
