@@ -16237,21 +16237,54 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 || STANDARD_POST_TAGS[0];
         }
 
+        function isoCodeToFlagEmoji(code) {
+            const iso = String(code || '').trim().toUpperCase();
+            if (!/^[A-Z]{2}$/.test(iso)) return '🌍';
+            return String.fromCodePoint(...[...iso].map(ch => 127397 + ch.charCodeAt(0)));
+        }
+
+        function resolveCountryDisplayName(code, fallbackName, lang = 'es') {
+            const iso = String(code || '').trim().toUpperCase();
+            if (/^[A-Z]{2}$/.test(iso)) {
+                try {
+                    const display = new Intl.DisplayNames([lang || 'es', 'en'], { type: 'region' }).of(iso);
+                    if (display && display.toUpperCase() !== iso) return display;
+                } catch (_) {}
+            }
+            return fallbackName || iso;
+        }
+
         function resolveCountryMeta(codeOrName) {
             if (!codeOrName) return null;
             const needle = String(codeOrName).trim().toUpperCase();
-            return POST_COUNTRY_OPTIONS.find(
-                c => c.code === needle || c.name.toUpperCase() === needle
-            ) || { code: needle, name: codeOrName, flag: '🌍' };
+            const match = (typeof POST_COUNTRY_OPTIONS !== 'undefined' && Array.isArray(POST_COUNTRY_OPTIONS))
+                ? POST_COUNTRY_OPTIONS.find(c => c.code === needle || String(c.name || '').toUpperCase() === needle)
+                : null;
+            const code = match?.code || (/^[A-Z]{2}$/.test(needle) ? needle : '');
+            const lang = typeof currentLang !== 'undefined' ? currentLang : 'es';
+            const name = code
+                ? resolveCountryDisplayName(code, match?.name || String(codeOrName).trim(), lang)
+                : String(codeOrName).trim();
+            const flag = match?.flag && match.flag !== '🌍'
+                ? match.flag
+                : (code ? isoCodeToFlagEmoji(code) : '🌍');
+            return { code: code || needle, name, flag };
         }
 
         function renderPostTagBadges(post, group) {
             const tagMeta = resolvePostTagMeta(post, group);
             const countryMeta = resolveCountryMeta(post?.country);
             const tagBadge = `<span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide ${tagMeta.tone}">${escapeHTML(tagMeta.label)}</span>`;
-            const countryBadge = countryMeta
-                ? `<button type="button" onclick="setHomeFeedCountryFilter('${escapeHTML(countryMeta.code)}')" class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100">${countryMeta.flag} ${escapeHTML(countryMeta.name)}</button>`
-                : '';
+            let countryBadge = '';
+            if (countryMeta) {
+                const iso = /^[A-Z]{2}$/.test(String(countryMeta.code || '').trim().toUpperCase())
+                    ? String(countryMeta.code || '').trim().toUpperCase()
+                    : '';
+                const flagHtml = iso
+                    ? `<img src="https://flagcdn.com/w20/${iso.toLowerCase()}.png" srcset="https://flagcdn.com/w40/${iso.toLowerCase()}.png 2x" alt="${escapeHTML(countryMeta.name)}" loading="lazy" class="h-3 w-4 rounded-[2px] object-cover" onerror="this.outerHTML='<span aria-hidden=\'true\'>${escapeHTML(countryMeta.flag || '🌍')}</span>'">`
+                    : `<span aria-hidden="true">${escapeHTML(countryMeta.flag || '🌍')}</span>`;
+                countryBadge = `<button type="button" onclick="setHomeFeedCountryFilter('${escapeHTML(countryMeta.code)}')" class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100">${flagHtml}<span>${escapeHTML(countryMeta.name)}</span></button>`;
+            }
             return `<div class="mb-2 flex flex-wrap items-center gap-1.5">${tagBadge}${countryBadge}</div>`;
         }
 
