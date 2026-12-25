@@ -25990,12 +25990,16 @@ container.innerHTML = `
                 first_name: firstName || '',
                 last_name: lastNameParts.join(' '),
                 username,
-                email,
                 avatar_url: metadata.avatar_url || metadata.picture || null
             }, { onConflict: 'id' })
                 .select('*')
                 .single();
             if (error) throw error;
+            if (email) {
+                await window.supabaseClient
+                    .from('profile_private')
+                    .upsert({ user_id: user.id, email, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+            }
             return createdProfile;
         }
 
