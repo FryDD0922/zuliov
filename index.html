@@ -17227,8 +17227,30 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                                     </div>
                                 </section>
                             </div>
+                            ${renderOfficialUpdatesSection(group, officialUpdates)}
+
                             <form onsubmit="publishGroupPost(event, '${group.id}')" class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5" data-group-id="${group.id}">
                                 <label for="group-post-text" class="mb-2 block text-xs font-bold text-slate-700">${t('group_post_label')}</label>
+                                ${canPostOfficialUpdate(group.id) ? `<div class="mb-2">${renderOfficialDispatchFields()}</div>` : ''}
+                                <div class="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 bg-white px-3 py-2">
+                                    <input type="hidden" id="group-post-tag-select" name="post_tag" value="${escapeHTML(state.groupSelectedTag || state.homeFeedSelectedTag || 'general')}">
+                                    <input type="hidden" id="group-post-country-select" name="post_country" value="${escapeHTML(state.groupSelectedCountry || state.feedCountryFilter || '')}">
+                                    <button type="button" id="group-tag-picker-btn" onclick="openPostTagPickerModal('${group.id}')" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-primary-300 hover:bg-primary-50/50">
+                                        <i class="fa-solid fa-tag text-primary-600" aria-hidden="true"></i>
+                                        <span>${currentLang === 'es' ? 'Etiqueta:' : 'Tag:'}</span>
+                                        <span id="group-tag-picker-label" class="font-bold text-primary-700">${escapeHTML(resolvePostTagMeta({ tag: state.groupSelectedTag || state.homeFeedSelectedTag || 'general' }, group).label)}</span>
+                                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" id="group-country-picker-btn" onclick="openPostCountryPickerModal('${group.id}')" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-primary-300 hover:bg-primary-50/50">
+                                        <span id="group-country-picker-label">${(() => {
+                                            const code = state.groupSelectedCountry || state.feedCountryFilter || '';
+                                            if (!code) return currentLang === 'es' ? '🌍 País (opcional)' : '🌍 Country (optional)';
+                                            const m = resolveCountryMeta(code);
+                                            return `${escapeHTML(m.flag || '🌍')} ${escapeHTML(m.name)}`;
+                                        })()}</span>
+                                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400" aria-hidden="true"></i>
+                                    </button>
+                                </div>
                                 <textarea id="group-post-text" name="text" required maxlength="500" rows="3" oninput="updateGroupPostCharacterCount(this)" placeholder="${t('group_post_placeholder')}" class="w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"></textarea>
                                 <p id="group-post-character-count" aria-live="polite" class="mt-1 text-right text-xs text-slate-500">0 / 500</p>
                                 <div id="group-post-media-preview" class="mt-3">
@@ -17244,12 +17266,9 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                                         <option value="">${t('group_attach_project')}</option>
                                         ${projects.map(project => `<option value="${escapeHTML(project.id)}">${escapeHTML(project.title)}</option>`).join('')}
                                     </select>
-                                    ${canPostOfficialUpdate(group.id) ? renderOfficialDispatchFields() : ''}
                                     <button type="submit" class="rounded-lg bg-primary-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-primary-700"><i class="fa-solid fa-paper-plane mr-1.5"></i>${t('group_post_submit')}</button>
                                 </div>
                             </form>
-
-                            ${renderOfficialUpdatesSection(group, officialUpdates)}
 
                             <div class="mt-8 space-y-5">
                                 <h2 class="text-sm font-black uppercase tracking-wider text-slate-800">${t('group_posts')}</h2>
