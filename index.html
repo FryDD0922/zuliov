@@ -10984,10 +10984,24 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                             : existingConnection.requester_id === user.id ? 'pending-outgoing' : 'pending-incoming';
                     }
                 } else {
-                    const { data, error } = await window.supabaseClient.from('connections')
-                        .insert({ requester_id: user.id, addressee_id: profileId, status: 'pending' })
-                        .select('id, requester_id, addressee_id, status')
+                    const noteText = String(document.getElementById('connection-note')?.value || '')
+                        .trim()
+                        .slice(0, 1000);
+                    const payload = noteText
+                        ? { requester_id: user.id, addressee_id: profileId, status: 'pending', message: noteText }
+                        : { requester_id: user.id, addressee_id: profileId, status: 'pending' };
+                    let { data, error } = await window.supabaseClient.from('connections')
+                        .insert(payload)
+                        .select('id, requester_id, addressee_id, status, message')
                         .single();
+                    if (error && noteText && (error.code === '42703' || error.code === 'PGRST204')) {
+                        const fallback = await window.supabaseClient.from('connections')
+                            .insert({ requester_id: user.id, addressee_id: profileId, status: 'pending' })
+                            .select('id, requester_id, addressee_id, status')
+                            .single();
+                        data = fallback.data;
+                        error = fallback.error;
+                    }
                     if (error) throw error;
                     supabaseDiscoverConnections = [
                         ...supabaseDiscoverConnections.filter(connection =>
@@ -11518,7 +11532,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                         .or(`participant_one.eq.${user.id},participant_two.eq.${user.id}`)
                         .order('last_message_at', { ascending: false }),
                     window.supabaseClient.from('connections')
-                        .select('id, requester_id, addressee_id, status, created_at')
+                        .select('id, requester_id, addressee_id, status, message, created_at')
                         .eq('addressee_id', user.id)
                         .eq('status', 'pending')
                         .order('created_at', { ascending: false })
@@ -11597,6 +11611,23 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                                 console.warn('Unable to refresh a pending connection avatar URL.', error);
                             }
                         }
+                        const initialNote = String(
+                            row.message
+                            || row.note
+                            || row.intro_message
+                            || row.request_message
+                            || ''
+                        ).trim();
+                        const pendingMessages = initialNote
+                            ? [{
+                                id: `pending-note-${row.id}`,
+                                senderId: row.requester_id,
+                                from: 'other',
+                                text: initialNote,
+                                textEs: '',
+                                time: formatInboxTimestamp(row.created_at)
+                            }]
+                            : [];
                         return {
                             id: row.id,
                             connectionId: row.id,
@@ -11607,12 +11638,12 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                             about: person.about,
                             aboutEs: '',
                             connection: 'pending',
-                            lastMessage: '',
+                            lastMessage: initialNote,
                             lastMessageAt: row.created_at,
                             time: formatInboxTimestamp(row.created_at),
                             profileType: 'person',
                             profileId: row.requester_id,
-                            messages: [],
+                            messages: pendingMessages,
                             isSupabaseConversation: false,
                             isSupabaseConnection: true
                         };
