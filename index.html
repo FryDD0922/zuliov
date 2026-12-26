@@ -1614,6 +1614,7 @@
                 group_request_rejected: "Solicitud rechazada.",
                 group_description_label: "Descripción",
                 group_country_label: "País (opcional)",
+group_language_label: "Idioma del grupo",
                 group_country_default: "Ninguno / Global (Icono predeterminado)",
                 group_avatar_label: "Imagen de perfil del grupo",
                 group_banner_label: "Imagen de portada del grupo",
@@ -2875,6 +2876,7 @@
                 group_request_rejected: "Request rejected.",
                 group_description_label: "Description",
                 group_country_label: "Country (optional)",
+group_language_label: "Group language",
                 group_country_default: "None / Global (Default icon)",
                 group_avatar_label: "Group profile image",
                 group_banner_label: "Group cover image",
@@ -17441,6 +17443,7 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                                     <div class="relative ${['group_cleanwater_official', 'group_senior_care'].includes(item.id) ? 'h-48' : 'h-40'} bg-slate-200">
                                         <img src="${escapeHTML(item.banner)}" alt="${item.id === 'group_cleanwater_official' ? 'Solar Panels CleanWater' : item.id === 'group_senior_care' ? (currentLang === 'es' ? 'Cuidado de Abuelitos' : 'Senior Care') : ''}" ${item.id === 'group_senior_care' ? `onerror="this.onerror=null; this.src='https://picsum.photos/id/1025/800/500';"` : ''} class="${['group_cleanwater_official', 'group_senior_care'].includes(item.id) ? 'w-full h-48 object-cover rounded-t-xl' : 'h-full w-full object-cover'}">
                                         ${getGroupCountryIcon(item) ? `<span class="absolute bottom-3 left-3 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full ring-2 ring-white shadow-md">${getGroupCountryIcon(item)}</span>` : ''}
+                                        ${item.language ? `<span class="absolute left-3 top-3 flex items-center gap-1 bg-slate-900/75 text-white backdrop-blur-sm text-xs font-medium px-2.5 py-1 rounded-full">${item.language === 'en' ? 'English' : 'Español'}${item.country ? ` - ${item.country}` : ''}</span>` : ''}
                                         ${item.type && item.visibility ? `
                                             <div class="absolute right-3 top-3 flex flex-col items-end gap-2">
                                                 <span class="rounded-full border border-white/30 bg-slate-950/70 px-3 py-1 text-[10px] font-bold leading-normal text-white backdrop-blur">${t(['Private', 'Privado'].includes(item.visibility) ? 'group_private' : item.visibility === 'Comunidad' ? 'group_visibility_community' : 'group_visibility_open')} · ${t(`group_type_${item.type}`)}</span>
@@ -18934,6 +18937,20 @@ container.innerHTML = `
                                 <p id="edit-group-handle-error" class="mt-1 hidden text-xs text-rose-600" role="alert"></p>
                             </div>
                             <div>
+                                <label for="edit-group-language" class="mb-1 block text-xs font-bold text-slate-700">${t('group_language_label')}</label>
+                                <select id="edit-group-language" name="language" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
+                                    <option value="es" ${group.language === 'es' ? 'selected' : ''}>Español</option>
+                                    <option value="en" ${group.language === 'en' ? 'selected' : ''}>English</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="edit-group-country" class="mb-1 block text-xs font-bold text-slate-700">${t('group_country_label')}</label>
+                                <select id="edit-group-country" name="country" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
+                                    <option value="">Optional / Opcional</option>
+                                    ${COUNTRY_CODES.map(code => `<option value="${code}" ${String(group.country || '').toUpperCase() === code ? 'selected' : ''}>${escapeHTML(countryName(code))}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
                                 <label for="edit-group-privacy" class="mb-1 block text-xs font-bold text-slate-700">${t('group_privacy_label')}</label>
                                 <select id="edit-group-privacy" name="visibility" onchange="updateGroupHiddenOption('edit-group-privacy', 'edit-group-hidden-option', 'edit-group-is-hidden')" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
                                     <option value="Open" ${['Open', 'Abierto'].includes(group.visibility) ? 'selected' : ''}>${t('group_privacy_open')}</option>
@@ -19010,6 +19027,8 @@ container.innerHTML = `
                 groupChannelPlatforms.map(channel => [channel.id, `edit-group-${channel.id}-url`])
             ));
             const officialOrgId = String(formData.get('officialOrgId') || '').trim();
+            const language = String(formData.get('language') || 'es');
+            const country = String(formData.get('country') || '').trim().toUpperCase();
             if (!channels) return;
             const submitButton = form.querySelector('button[type="submit"]');
             if (submitButton) submitButton.disabled = true;
@@ -19044,6 +19063,8 @@ container.innerHTML = `
                             .update({
                                 name,
                                 description,
+                                language,
+                                country: country || null,
                                 handle: handle.replace(/^@/, ''),
                                 privacy: visibility === 'Private' ? 'private' : 'public',
                                 is_hidden: isHidden,
@@ -19075,6 +19096,8 @@ container.innerHTML = `
                             .update({
                                 name,
                                 description,
+                                language,
+                                country: country || null,
                                 handle: handle.replace(/^@/, ''),
                                 privacy: visibility === 'Private' ? 'private' : 'public',
                                 is_hidden: isHidden,
@@ -19093,6 +19116,8 @@ container.innerHTML = `
                         group.organizationId = null;
                         group.isOfficial = false;
                     }
+                    group.language = language;
+                    group.country = country || null;
                 } else {
                     // Non-Supabase group (local only)
                     if (officialOrgId) {
@@ -19105,6 +19130,8 @@ container.innerHTML = `
                     Object.assign(group, {
                         name,
                         description,
+                        language,
+                        country,
                         handle,
                         visibility,
                         isHidden,
@@ -19368,7 +19395,7 @@ container.innerHTML = `
             supabaseGroupsLoadPromise = (async () => {
                 const { data, error } = await window.supabaseClient
                     .from('groups')
-                    .select('id, creator_id, organization_id, is_official, name, handle, description, category, country, privacy, is_hidden, avatar_url, cover_url, channels, status, created_at');
+                    .select('id, creator_id, organization_id, is_official, name, handle, description, category, language, country, privacy, is_hidden, avatar_url, cover_url, channels, status, created_at');
                 if (error) { console.warn('loadSupabaseGroups error:', error); data = data || []; }
                 // Guests can view public groups; only require auth for mutating actions
                 // if (loadUserId !== (state.currentUser?.id || null)) return;
@@ -19417,6 +19444,7 @@ container.innerHTML = `
                         description: row.description || '',
                         category: row.category || '',
                         country: row.country || null,
+                        language: row.language || 'es',
                         type: 'community',
                         visibility: row.privacy === 'private' ? 'Private' : 'Open',
                         isHidden: Boolean(row.is_hidden),
@@ -19851,6 +19879,13 @@ container.innerHTML = `
                                 </div>
                             </div>
                             <div>
+                                <label for="new-group-language" class="mb-1 block text-xs font-bold text-slate-700">${t('group_language_label')}</label>
+                                <select id="new-group-language" name="language" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
+                                    <option value="es" ${currentLang === 'es' ? 'selected' : ''}>Español</option>
+                                    <option value="en" ${currentLang !== 'es' ? 'selected' : ''}>English</option>
+                                </select>
+                            </div>
+                            <div>
                                 <label for="new-group-privacy" class="mb-1 block text-xs font-bold text-slate-700">${t('group_privacy_label')}</label>
                                 <select id="new-group-privacy" name="visibility" onchange="updateGroupHiddenOption('new-group-privacy', 'create-group-hidden-option', 'new-group-is-hidden')" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100">
                                     <option value="Open">${t('group_privacy_open')}</option>
@@ -19977,6 +20012,7 @@ container.innerHTML = `
                 handle,
                 description,
                 country: COUNTRY_CODES.includes(country) ? country : null,
+                language: String(formData.get('language') || 'es'),
                 type: 'community',
                 visibility,
                 isHidden,
@@ -20021,6 +20057,7 @@ container.innerHTML = `
                         name: group.name,
                         handle: group.handle.replace(/^@/, ''),
                         description: group.description,
+                        language: group.language,
                         category: 'community',
                         country: group.country,
                         privacy: visibility === 'Private' ? 'private' : 'public',

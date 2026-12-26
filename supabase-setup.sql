@@ -253,6 +253,7 @@ create table if not exists public.groups (
     handle text not null,
     description text not null default '',
     category text not null default 'community',
+    language text not null default 'es',
     country text,
     privacy text not null default 'public' check (privacy in ('public', 'private')),
     is_hidden boolean not null default false,
@@ -275,6 +276,7 @@ alter table public.groups
     add column if not exists description text not null default '',
     add column if not exists category text not null default 'community',
     add column if not exists country text,
+    add column if not exists language text not null default 'es',
     add column if not exists privacy text not null default 'public',
     add column if not exists is_hidden boolean not null default false,
     add column if not exists status text not null default 'approved',
@@ -810,7 +812,7 @@ grant execute on function public.is_organization_admin(uuid) to authenticated;
 grant insert (creator_id, name, org_type, country, website, handle, tax_id, mission, description, contact_info, social_links, logo_url, cover_url, verification_status)
     on table public.organizations to authenticated;
 grant insert, delete on table public.groups to authenticated;
-grant update (name, handle, description, category, country, privacy, is_hidden, invite_code, avatar_url, cover_url, channels, updated_at, status)
+grant update (name, handle, description, category, country, language, privacy, is_hidden, invite_code, avatar_url, cover_url, channels, updated_at, status)
     on table public.groups to authenticated;
 grant update (verification_status) on table public.organizations to authenticated;
 grant select on table public.organization_members, public.organization_leaders to authenticated;
