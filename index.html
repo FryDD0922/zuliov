@@ -14254,7 +14254,6 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             return `
                 <div class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
                     <img src="${escapeHTML(event.image)}" alt="${escapeHTML(groupEventText(event, 'title'))}" class="h-44 w-full bg-slate-100 object-cover sm:h-56">
-                    ${event.additional_photo_url && (event.additional_photo_url.startsWith('http://') || event.additional_photo_url.startsWith('https://') || event.additional_photo_url.startsWith('data:image')) ? `<div class="mt-2 cursor-pointer" data-event-additional-photo onclick="event.stopPropagation(); var _ai=this.querySelector('img'); if(_ai && _ai.naturalWidth>0){openEventPhotoLightbox('${escapeHTML(event.additional_photo_url)}');}"><img src="${escapeHTML(event.additional_photo_url)}" alt="" class="h-16 w-full rounded-lg border border-slate-200 object-contain sm:h-32" onerror="this.closest('[data-event-additional-photo]').classList.add('hidden')"></div>` : ''}
                     <div class="p-4">
                         <p class="text-xs font-bold text-primary-700">${escapeHTML(groupEventText(event, 'dateTime'))}</p>
                         <h3 class="mt-1 text-base font-extrabold leading-snug text-slate-900">${escapeHTML(groupEventText(event, 'title'))}</h3>
@@ -25674,7 +25673,6 @@ container.innerHTML = `
                                 <p class="text-xs font-medium leading-normal text-slate-500">${t('project_by')} ${escapeHTML(event.organizerName || groupText(group, 'name'))}</p>
                                 <p class="text-[11px] leading-relaxed text-slate-500">${escapeHTML(groupEventText(event, 'dateTime'))}</p>
                                 <p class="text-[11px] leading-relaxed text-slate-500">${escapeHTML(groupEventText(event, 'location'))}</p>
-                                ${event.additional_photo_url && (event.additional_photo_url.startsWith('http://') || event.additional_photo_url.startsWith('https://') || event.additional_photo_url.startsWith('data:image')) ? `<div class="mt-2" data-event-additional-photo><img src="${escapeHTML(event.additional_photo_url)}" alt="" class="h-16 w-full rounded-lg border border-slate-200 object-contain" onerror="this.closest('[data-event-additional-photo]').classList.add('hidden')"></div>` : ''}
                             </div>
                             <div class="mt-auto flex items-center justify-between gap-2 pt-3">
                                 <button type="button" aria-pressed="${event.response === 'going'}" aria-label="${responseLabel}: ${escapeHTML(groupEventText(event, 'title'))}" onclick="event.stopPropagation(); toggleEventResponse('${escapeHTML(group.id)}', '${escapeHTML(event.id)}', 'going')" class="rounded-full px-3 py-1 text-[10px] font-bold transition-colors ${event.response === 'going' ? 'bg-emerald-100 text-emerald-800' : 'bg-primary-600 text-white hover:bg-primary-700'}">${responseLabel}</button>
