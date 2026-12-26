@@ -19470,6 +19470,20 @@ container.innerHTML = `
                         console.error('Unable to load group memberships for the current user.', error);
                     }
                 }
+                // Compute total member counts from group_members for display (anon + logged-in supported)
+                try {
+                    const { data: memberCountsResult, error: rpcError } = await window.supabaseClient.rpc('get_group_member_counts');
+                    if (!rpcError && memberCountsResult) {
+                        memberCountsResult.forEach(row => {
+                            const group = state.groups.find(item => item.id === row.group_id);
+                            if (group) {
+                                group.members = row.member_count;
+                            }
+                        });
+                    }
+                } catch (error) {
+                    console.error('Unable to load group member counts via RPC.', error);
+                }
                 supabaseGroupsLoaded = true;
                 supabaseGroupsUserId = loadUserId;
                 supabaseGroupsLoading = false;

@@ -2530,3 +2530,24 @@ begin
     end if;
 end;
 $publication$;
+
+-- Function to get active member counts per group (SECURITY DEFINER, works for anon + authenticated)
+create or replace function public.get_group_member_counts()
+returns table (group_id uuid, member_count integer)
+language sql
+security definer
+set search_path = ''
+as $function$
+    select g.id as group_id,
+           count(*)::integer as member_count
+    from public.group_members m
+    join public.groups g on m.group_id = g.id
+    where m.status = 'active'
+      and g.privacy = 'public'
+      and g.is_hidden = false
+    group by g.id;
+$function$;
+
+revoke all on function public.get_group_member_counts() from public, anon, authenticated;
+grant execute on function public.get_group_member_counts() to anon, authenticated;
+
