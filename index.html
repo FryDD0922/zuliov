@@ -1634,7 +1634,8 @@
                 group_create_event: "+ Crear Evento",
                 group_create_event_title: "Crear evento",
                 group_create_event_title_label: "Título del evento",
-                group_create_event_date_label: "Fecha y hora",
+                group_create_event_date_label: "Fecha",
+                group_create_event_time_label: "Hora",
                 group_create_event_location_label: "Modalidad / Ubicación",
                 group_create_event_cover_label: "Imagen de portada del evento",
                 group_create_event_description_label: "Descripción (opcional)",
@@ -2894,7 +2895,8 @@
                 group_create_event: "+ Create Event",
                 group_create_event_title: "Create event",
                 group_create_event_title_label: "Event Title",
-                group_create_event_date_label: "Date & Time",
+                group_create_event_date_label: "Date",
+                group_create_event_time_label: "Time",
                 group_create_event_location_label: "Location / Format",
                 group_create_event_cover_label: "Event cover image",
                 group_create_event_description_label: "Description (optional)",
@@ -13762,14 +13764,14 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             modal.setAttribute('aria-modal', 'true');
             modal.setAttribute('aria-labelledby', 'create-group-event-title');
             modal.innerHTML = `
-                <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" onclick="event.stopPropagation()">
+                <div class="max-h-[85vh] w-full max-w-[720px] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" onclick="event.stopPropagation()">
                     <div class="flex items-start justify-between gap-4">
                         <h2 id="create-group-event-title" class="text-xl font-black text-slate-900">${t('group_create_event_title')}</h2>
                         <button id="create-group-event-close" type="button" aria-label="${t('close')}" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                     </div>
-                    <form id="create-group-event-form" class="mt-5 space-y-4">
-                        <div id="create-group-event-error" class="hidden" role="alert" aria-live="polite"></div>
-                        <div>
+                    <form id="create-group-event-form" class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div id="create-group-event-error" class="hidden sm:col-span-2" role="alert" aria-live="polite"></div>
+                        <div class="sm:col-span-2">
                             <label for="create-group-event-name" class="block text-xs font-bold text-slate-700">${t('group_create_event_title_label')}</label>
                             <input id="create-group-event-name" name="title" type="text" required maxlength="120" class="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100">
                         </div>
@@ -13786,15 +13788,15 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                             <input id="create-group-event-location" name="location" type="text" required maxlength="160" class="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100">
                         </div>
                         <div>
+                            <label for="create-group-event-country-value" class="block text-xs font-bold text-slate-700">${t('create_country_label')}</label>
+                            <input id="create-group-event-country-value" type="hidden" name="country">
+                            <div id="create-group-event-country-dropdown" class="relative mt-1.5">${getOptionalCountryDropdownHtml('create-group-event-country')}</div>
+                        </div>
+                        <div class="sm:col-span-2">
                             <label id="create-group-event-publish-under-label" for="create-group-event-publish-under" class="block text-xs font-bold text-slate-700">${t('group_create_event_publish_under_label')}</label>
                             <div id="create-group-event-publish-under" class="relative">
                                 ${getOrganizationGroupSelectorHtml('create-group-event-publish-under-selector', 'publishUnder', group ? `group:${groupId}` : '', group?.name || t('group_create_event_publish_under_label'), 'mixed')}
                             </div>
-                        </div>
-                        <div>
-                            <label for="create-group-event-country-value" class="block text-xs font-bold text-slate-700">${t('create_country_label')}</label>
-                            <input id="create-group-event-country-value" type="hidden" name="country">
-                            <div id="create-group-event-country-dropdown" class="relative mt-1.5">${getOptionalCountryDropdownHtml('create-group-event-country')}</div>
                         </div>
                         <div>
                             <label for="create-group-event-cover-file" class="block text-xs font-bold text-slate-700">${t('group_create_event_cover_label')}</label>
@@ -13811,17 +13813,17 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                             <img id="create-group-event-additional-photo-preview" src="" alt="${t('group_create_event_additional_photo_label')}" title="${t('group_create_event_additional_photo_label')}" onclick="if(this.naturalWidth>0){openEventPhotoLightbox(this.src)}" class="mt-3 hidden h-20 w-20 cursor-pointer object-contain rounded-lg border border-slate-200 transition-colors hover:border-primary-300 sm:h-24 sm:w-24">
                             <button id="create-group-event-additional-photo-remove" type="button" onclick="clearGroupEventAdditionalPhoto()" class="mt-2 hidden rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-slate-600 transition-colors hover:bg-slate-50">${t('group_create_event_additional_photo_remove')}</button>
                         </div>
-                        <div>
+                        <div class="sm:col-span-2">
                             <label for="create-group-event-description" class="block text-xs font-bold text-slate-700">${t('group_create_event_description_label')}</label>
                             <textarea id="create-group-event-description" name="description" rows="3" maxlength="500" class="mt-1.5 w-full resize-y rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"></textarea>
                         </div>
-                        <div class="flex flex-wrap justify-end gap-2 pt-2">
+                        <div class="flex flex-wrap justify-end gap-2 pt-2 sm:col-span-2">
                             <button id="create-group-event-cancel" type="button" class="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50">${t('group_create_event_cancel')}</button>
                             <button id="create-group-event-preview" type="button" onclick="toggleCreateEventPreview()" class="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-4 py-2.5 text-xs font-bold text-primary-700 transition-colors hover:bg-primary-100"><i class="fa-regular fa-eye" aria-hidden="true"></i>${t('group_create_event_preview')}</button>
                             <button type="submit" class="rounded-xl bg-primary-600 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-primary-700">${t('group_create_event_submit')}</button>
-                    <div id="create-group-event-preview-view" class="mt-5 hidden"></div>
                         </div>
                     </form>
+                    <div id="create-group-event-preview-view" class="mt-5 hidden"></div>
                 </div>
             `;
             modal.addEventListener('click', event => {
@@ -13985,6 +13987,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             const countryCode = String(formData.get('country') || '').toUpperCase();
             const combinedDateTime = `${dateValue}T${timeValue}`;
             const eventDate = new Date(combinedDateTime);
+            const locale = currentLang === 'es' ? 'es-ES' : 'en-US';
             if (!title || !dateValue || !timeValue || !location || !Number.isFinite(eventDate.getTime())) {
                 const errorEl = document.getElementById('create-group-event-error');
                 const missing = [];
@@ -13998,8 +14001,9 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 }
                 return;
             }
-            const dateTimeOptions = { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
-            const formattedDate = new Intl.DateTimeFormat(locale, dateTimeOptions).format(eventDate);
+            const dateOptions = { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' };
+            const formattedDate = new Intl.DateTimeFormat(locale, dateOptions).format(eventDate);
+            const formattedTime = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(eventDate);
             const coverUrl = document.getElementById('create-group-event-cover-preview')?.src || DEFAULT_EVENT_COVER_IMAGE;
             const additionalPhotoFile = form.querySelector('#create-group-event-additional-photo-file')?.files?.[0];
             const additionalUrlInput = form.querySelector('#create-group-event-additional-photo-value');
@@ -14022,6 +14026,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                         <img src="${escapeHTML(coverUrl)}" alt="" class="h-32 w-full bg-slate-100 object-cover sm:h-44">
                         <div class="p-4">
                             <p class="text-xs font-bold text-primary-700">${escapeHTML(formattedDate)}</p>
+                            <p class="text-xs font-bold text-primary-700">${escapeHTML(formattedTime)}</p>
                             <h3 class="mt-1 text-base font-extrabold leading-snug text-slate-900">${escapeHTML(title)}</h3>
                             ${description ? `<p class="mt-2 text-xs leading-relaxed text-slate-600">${escapeHTML(description)}</p>` : ''}
                             <p class="mt-2 text-[11px] font-semibold text-slate-500"><i class="fa-solid fa-location-dot mr-1.5" aria-hidden="true"></i>${escapeHTML(location)}</p>
@@ -14037,6 +14042,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             `;
             preview.classList.remove('hidden');
             preview.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            if (form) form.classList.add('hidden');
         }
 
         function closeCreateEventPreview() {
@@ -14045,6 +14051,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 preview.classList.add('hidden');
                 preview.innerHTML = '';
             }
+            const form = document.getElementById('create-group-event-form');
+            if (form) form.classList.remove('hidden');
             const previewButton = document.getElementById('create-group-event-preview');
             if (previewButton) previewButton.focus({ preventScroll: true });
         }
