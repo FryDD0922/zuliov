@@ -4271,7 +4271,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             homeFeedDestinationModalTab: 'joined',
             homeFeedDestinationModalSelectedIds: [],
             homeFeedDestinationSearch: '',
-            homeFeedDraft: '',
+            homeFeedDraft: loadDraft('home-feed', null),
             homeFeedMedia: [],
             homeFeedLightboxImages: [],
             homeFeedLightboxIndex: 0,
@@ -5043,6 +5043,9 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             groupAllianceInviteGroupId: null,
             groupAllianceInviteMessage: '',
             expandedGroupPostId: null,
+            commentReplies: {},
+            expandedCommentReplies: {},
+            replyingToCommentId: null,
             activeGroupId: null,
             groupFilter: 'all',
             hideMyGroups: false,
@@ -5317,6 +5320,53 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             } catch (error) {
                 console.error('Unable to save the active organization preference.', error);
             }
+        }
+
+        function draftStorageKey(kind, id) {
+            return `zuliov-draft-${kind}${id !== null && id !== undefined ? ':' + String(id) : ''}`;
+        }
+        function saveDraft(kind, id, value) {
+            try {
+                localStorage.setItem(draftStorageKey(kind, id), String(value || ''));
+            } catch (error) {
+                console.error('Unable to save draft.', error);
+            }
+        }
+        function loadDraft(kind, id) {
+            try {
+                const raw = localStorage.getItem(draftStorageKey(kind, id));
+                return raw === null ? '' : String(raw);
+            } catch (error) {
+                console.error('Unable to load draft.', error);
+                return '';
+            }
+        }
+        function clearDraft(kind, id) {
+            try {
+                localStorage.removeItem(draftStorageKey(kind, id));
+            } catch (error) {
+                console.error('Unable to clear draft.', error);
+            }
+        }
+        function restoreDrafts() {
+            const feedTextarea = document.getElementById('home-feed-create-text');
+            if (feedTextarea && !feedTextarea.value) {
+                feedTextarea.value = loadDraft('home-feed', null);
+            }
+            const groupTextarea = document.getElementById('group-post-text');
+            if (groupTextarea && !groupTextarea.value) {
+                const form = groupTextarea.closest('[data-group-id]');
+                groupTextarea.value = loadDraft('group-post', form ? form.dataset.groupId : null);
+            }
+            document.querySelectorAll('[data-comment-draft]').forEach((input) => {
+                if (!input.value) {
+                    input.value = loadDraft('comment', input.dataset.commentDraft);
+                }
+            });
+        }
+        function saveCommentDraft(input) {
+            if (!input || !input.dataset.commentDraft) return;
+            saveDraft('comment', input.dataset.commentDraft, input.value);
         }
 
         function activateManagedOrganization(organization) {
@@ -13205,7 +13255,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 const [groupsRes, likesRes, commentsRes] = await Promise.all([
                     window.supabaseClient.from('groups').select('id, creator_id, name, category, country, post_tags, privacy, is_hidden, avatar_url, cover_url, status').in('id', groupIds),
                     window.supabaseClient.from('post_likes').select('post_id, user_id').in('post_id', postIds),
-                    window.supabaseClient.from('post_comments').select('id, post_id, author_id, content, created_at').in('post_id', postIds).order('created_at', { ascending: true })
+                    window.supabaseClient.from('post_comments').select('id, post_id, author_id, parent_comment_id, content, created_at').in('post_id', postIds).order('created_at', { ascending: true })
                 ]);
                 if (groupsRes.error) throw groupsRes.error;
                 if (likesRes.error) throw likesRes.error;
@@ -13227,7 +13277,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 comments.forEach(comment => {
                     const author = profileById.get(comment.author_id);
                     const list = commentsByPost.get(comment.post_id) || [];
-                    list.push({ id: comment.id, postId: comment.post_id, authorId: comment.author_id, author: [author?.first_name, author?.last_name].filter(Boolean).join(' ') || author?.username || t('group_role_member'), authorPhoto: author?.avatar_url || '', text: comment.content, createdAt: Date.parse(comment.created_at) || 0, isSupabaseComment: true });
+                    list.push({ id: comment.id, postId: comment.post_id, authorId: comment.author_id, author: [author?.first_name, author?.last_name].filter(Boolean).join(' ') || author?.username || t('group_role_member'), authorPhoto: author?.avatar_url || '', authorHandle: author?.username || '', text: comment.content, createdAt: Date.parse(comment.created_at) || 0, isSupabaseComment: true, parentCommentId: comment.parent_comment_id || null });
                 });
                 const likes = likesRes.data || [];
                 const reported = new Set(state.supabaseReportedContentIds || []);
@@ -13471,7 +13521,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 try {
                     const { data: commentRows, error: commentError } = await window.supabaseClient
                         .from('post_comments')
-                        .select('id, author_id, content, created_at')
+                        .select('id, author_id, parent_comment_id, content, created_at')
                         .eq('post_id', postRow.id);
                     if (commentError) {
                         console.error('Unable to load post comments.', commentError);
@@ -13501,7 +13551,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                             authorPhoto: p?.avatar_url || '',
                             authorHandle: p?.username || '',
                             text: c.content || '',
-                            createdAt: Date.parse(c.created_at) || 0
+                            createdAt: Date.parse(c.created_at) || 0,
+                            parentCommentId: c.parent_comment_id || null
                         };
                     });
                 } catch (e) {
@@ -13595,7 +13646,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     </button>
                     <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-subtle">
                         <div class="px-4 pt-4 sm:px-5">
-                            ${organization ? (typeof renderHomeFeedOrganizationCard === 'function' ? renderHomeFeedOrganizationCard(organization, group) : '') : (group ? (typeof renderHomeFeedGroupCard === 'function' ? renderHomeFeedGroupCard(group) : '') : '')}
+                            ${organization ? (typeof renderHomeFeedOrganizationCard === 'function' ? renderHomeFeedOrganizationCard(organization, group) : '') : ''}
+                            ${group ? `<span data-stop-post-nav onclick="event.stopPropagation(); openGroup('${escapeHTML(group.id)}')" class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-700 hover:bg-primary-50/50"><i class="fa-solid fa-users mr-1"></i>${escapeHTML(groupText(group, 'name') || group.name || '')}</span>` : ''}
                             <div class="flex items-center gap-3">
                                 ${authorPhoto ? `<img src="${escapeHTML(authorPhoto)}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" loading="lazy">` : `<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user"></i></span>`}
                                 <div class="min-w-0">
@@ -13627,13 +13679,36 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                             </div>
                         </div>
                         <div class="mt-4 space-y-3 border-t border-slate-100 px-4 py-4 sm:px-5" data-stop-post-nav>
-                            ${comments.map((comment, index) => `
+                            ${((comments || []).filter(c => !c.parentCommentId)).map((comment, index) => `
                                 <div class="rounded-xl bg-slate-50 px-3 py-2">
-                                    <span class="text-[11px] font-bold text-slate-800">${escapeHTML(comment.author || '')}</span>
+                                    <div class="flex items-center gap-2">
+                                        ${comment.authorPhoto ? `<img src="${escapeHTML(comment.authorPhoto)}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy">` : `<span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user text-xs" aria-hidden="true"></i></span>`}
+                                        <span class="text-[11px] font-bold text-slate-800">${escapeHTML(comment.author || '')}</span>
+                                        <button type="button" data-stop-post-nav onclick="event.stopPropagation(); replyToComment('${escapeHTML(post.id)}', '${escapeHTML(comment.authorHandle || '')}', '${escapeHTML(comment.author || '')}', '${escapeHTML(comment.id)}')" class="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-primary-600 hover:bg-primary-50"><i class="fa-solid fa-reply"></i> ${typeof t === 'function' ? t('profile_post_reply') : 'Responder'}</button>
+                                    </div>
                                     ${ (typeof renderFeedCommentContent === 'function') ? renderFeedCommentContent('post-detail-comment-' + post.id + '-' + (comment.id || index), comment.text || comment.content || '', 'mt-1 break-words whitespace-pre-wrap text-xs text-slate-600') : `<p class="mt-1 break-words whitespace-pre-wrap text-xs text-slate-600">${escapeHTML(comment.text || comment.content || '')}</p>`}
-                                </div>`).join('')}
+                                    ${(function(){
+                                        const replies = getCommentReplies(comment.id);
+                                        if (!replies.length) return '';
+                                        const expanded = Boolean(state.expandedCommentReplies[comment.id]);
+                                        return `
+                                            <button type="button" data-stop-post-nav onclick="event.stopPropagation(); toggleCommentReplies('${escapeHTML(comment.id)}')" class="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 hover:text-primary-600"><i class="fa-regular fa-comment-dots mr-1"></i>${expanded ? 'Ocultar' : 'Ver'} ${replies.length} respuesta(s)</button>
+                                            ${expanded ? replies.map(r => `
+                                                <div class="ml-4 mt-2 rounded-xl bg-white border border-slate-100 px-3 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        ${r.authorPhoto ? `<img src="${escapeHTML(r.authorPhoto)}" alt="" class="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy">` : `<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user text-[10px]" aria-hidden="true"></i></span>`}
+                                                        <span class="text-[11px] font-bold text-slate-800">${escapeHTML(r.author || '')}</span>
+                                                        <button type="button" data-stop-post-nav onclick="event.stopPropagation(); replyToComment('${escapeHTML(post.id)}', '${escapeHTML(r.authorHandle || '')}', '${escapeHTML(r.author)}', '${escapeHTML(r.id)}')" class="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold text-primary-600 hover:bg-primary-50"><i class="fa-solid fa-reply"></i> ${typeof t === 'function' ? t('profile_post_reply') : 'Responder'}</button>
+                                                    </div>
+                                                    <p class="mt-1 break-words whitespace-pre-wrap text-xs text-slate-600">${escapeHTML(r.text || '')}</p>
+                                                </div>
+                                            `).join('') : ''}
+                                        `;
+                                    })()}
+                                </div>
+                            `).join('')}
                             <form onsubmit="addGroupComment(event, '${escapeHTML(post.groupId || '')}', '${escapeHTML(post.id)}')" class="flex items-center gap-2">
-                                <input name="comment" maxlength="500" placeholder="${typeof t === 'function' ? t('group_comment_placeholder') : 'Write a comment...'}" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-primary-400">
+                                <input name="comment" maxlength="500" data-comment-draft="${post.id}" value="${escapeHTML(loadDraft('comment', post.id))}" oninput="saveCommentDraft(this)" placeholder="${typeof t === 'function' ? t('group_comment_placeholder') : 'Write a comment...'}" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-primary-400">
                                 <input type="hidden" name="gif" data-comment-gif-input>
                                 <button type="submit" class="rounded-lg bg-primary-600 px-3 py-2 text-xs font-bold text-white hover:bg-primary-700">${typeof t === 'function' ? t('group_comment_submit') : 'Send'}</button>
                             </form>
@@ -15697,8 +15772,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                                 <i class="fa-solid fa-chevron-down text-[10px] text-slate-400" aria-hidden="true"></i>
                             </button>
                         </div>
-                        <textarea id="home-feed-create-text" name="text" maxlength="500" rows="3" oninput="updateHomeFeedPostCharacterCount(this)" placeholder="${escapeHTML(t('home_feed_create_placeholder'))}" class="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100">${escapeHTML(state.homeFeedDraft.slice(0, 500))}</textarea>
-                        <p id="home-feed-create-character-count" aria-live="polite" class="mt-1 text-right text-xs ${state.homeFeedDraft.length >= 500 ? 'text-red-600' : state.homeFeedDraft.length >= 450 ? 'text-amber-600' : 'text-slate-500'}">${Math.min(state.homeFeedDraft.length, 500)} / 500</p>
+                        <textarea id="home-feed-create-text" name="text" maxlength="700" rows="3" oninput="updateHomeFeedPostCharacterCount(this)" placeholder="${escapeHTML(t('home_feed_create_placeholder'))}" class="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100">${escapeHTML(state.homeFeedDraft.slice(0, 700))}</textarea>
+                        <p id="home-feed-create-character-count" aria-live="polite" class="mt-1 text-right text-xs ${state.homeFeedDraft.length >= 700 ? 'text-red-600' : state.homeFeedDraft.length >= 630 ? 'text-amber-600' : 'text-slate-500'}">${Math.min(state.homeFeedDraft.length, 700)} / 700</p>
                         <div id="home-feed-image-preview" class="${state.homeFeedMedia.length ? 'mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3' : ''}">
                             ${state.homeFeedMedia.map((media, index) => `
                                 <div class="relative min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
@@ -15780,14 +15855,15 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
         }
 
         function updateHomeFeedPostCharacterCount(textarea) {
-            const text = String(textarea.value || '').slice(0, 500);
+            const text = String(textarea.value || '').slice(0, 700);
             if (textarea.value !== text) textarea.value = text;
             state.homeFeedDraft = text;
+            saveDraft('home-feed', null, text);
             const counter = document.getElementById('home-feed-create-character-count');
             if (!counter) return;
-            counter.textContent = `${text.length} / 500`;
-            counter.classList.toggle('text-red-600', text.length >= 500);
-            counter.classList.toggle('text-amber-600', text.length >= 450 && text.length < 500);
+            counter.textContent = `${text.length} / 700`;
+            counter.classList.toggle('text-red-600', text.length >= 700);
+            counter.classList.toggle('text-amber-600', text.length >= 630 && text.length < 700);
             counter.classList.toggle('text-slate-500', text.length < 450);
         }
 
@@ -16008,7 +16084,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 const formData = new FormData(form);
                 const rawText = String(formData.get('text') || '');
                 const text = rawText.trim();
-                if (rawText.length > 500) {
+                if (rawText.length > 700) {
                     showToast(t('home_feed_post_character_limit_error'), 'info');
                     form.querySelector('#home-feed-create-text')?.focus();
                     return;
@@ -16140,6 +16216,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     state.supabaseFeedPosts.unshift(...feedPosts);
                     state.homeFeedTab = 'for-you';
                     state.homeFeedDraft = '';
+                    clearDraft('home-feed', null);
                     clearHomeFeedMedia();
                     state.homeFeedDestinationError = false;
                     state.homeFeedDestinationSearch = '';
@@ -16870,7 +16947,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
             const groupLabel = currentLang === 'es' ? 'GRUPO' : 'GROUP';
             const viewGroupLabel = currentLang === 'es' ? 'Ver grupo' : 'View Group';
             return `
-                <button type="button" onclick="openGroup('${escapeHTML(group.id)}')" class="mb-3 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                <button type="button" data-stop-post-nav onclick="event.stopPropagation(); openGroup('${escapeHTML(group.id)}')" class="mb-3 flex w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                     ${cover ? `<img src="${escapeHTML(cover)}" alt="" class="h-24 w-28 flex-shrink-0 object-cover sm:w-36" loading="lazy">` : '<span aria-hidden="true" class="h-24 w-28 flex-shrink-0 bg-gradient-to-br from-primary-100 to-emerald-50 sm:w-36"></span>'}
                     <span class="flex min-w-0 flex-1 items-center gap-3 p-3">
                         <span class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-xl">${avatarHtml}</span>
@@ -17270,10 +17347,32 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                     </div>
                     ${commentsVisible ? `
                         <div class="space-y-3 border-t border-slate-100 px-4 py-4 sm:px-5" data-stop-post-nav>
-                            ${comments.map((comment, index) => `
+                            ${((comments || []).filter(c => !c.parentCommentId)).map((comment, index) => `
                                 <div class="rounded-xl bg-slate-50 px-3 py-2">
-                                    <span class="text-[11px] font-bold text-slate-800">${escapeHTML(comment.author)}</span>
+                                    <div class="flex items-center gap-2">
+                                        ${comment.authorPhoto ? `<img src="${escapeHTML(comment.authorPhoto)}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy">` : `<span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user text-xs" aria-hidden="true"></i></span>`}
+                                        <span class="text-[11px] font-bold text-slate-800">${escapeHTML(comment.author)}</span>
+                                        <button type="button" data-stop-post-nav onclick="event.stopPropagation(); replyToComment('${escapeHTML(post.id)}', '${escapeHTML(comment.authorHandle || '')}', '${escapeHTML(comment.author)}', '${escapeHTML(comment.id)}')" class="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-primary-600 hover:bg-primary-50"><i class="fa-solid fa-reply"></i> ${typeof t === 'function' ? t('profile_post_reply') : 'Responder'}</button>
+                                    </div>
                                     ${renderFeedCommentContent(`feed-comment-${post.id}-${comment.id || index}`, comment.text, 'mt-1 break-words whitespace-pre-wrap text-xs text-slate-600')}
+                                    ${(function(){
+                                        const replies = getCommentReplies(comment.id);
+                                        if (!replies.length) return '';
+                                        const expanded = Boolean(state.expandedCommentReplies[comment.id]);
+                                        return `
+                                            <button type="button" data-stop-post-nav onclick="event.stopPropagation(); toggleCommentReplies('${escapeHTML(comment.id)}')" class="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 hover:text-primary-600"><i class="fa-regular fa-comment-dots mr-1"></i>${expanded ? 'Ocultar' : 'Ver'} ${replies.length} respuesta(s)</button>
+                                            ${expanded ? replies.map(r => `
+                                                <div class="ml-4 mt-2 rounded-xl bg-white border border-slate-100 px-3 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        ${r.authorPhoto ? `<img src="${escapeHTML(r.authorPhoto)}" alt="" class="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy">` : `<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user text-[10px]" aria-hidden="true"></i></span>`}
+                                                        <span class="text-[11px] font-bold text-slate-800">${escapeHTML(r.author || '')}</span>
+                                                        <button type="button" data-stop-post-nav onclick="event.stopPropagation(); replyToComment('${escapeHTML(post.id)}', '${escapeHTML(r.authorHandle || '')}', '${escapeHTML(r.author)}', '${escapeHTML(r.id)}')" class="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold text-primary-600 hover:bg-primary-50"><i class="fa-solid fa-reply"></i> ${typeof t === 'function' ? t('profile_post_reply') : 'Responder'}</button>
+                                                    </div>
+                                                    <p class="mt-1 break-words whitespace-pre-wrap text-xs text-slate-600">${escapeHTML(r.text || '')}</p>
+                                                </div>
+                                            `).join('') : ''}
+                                        `;
+                                    })()}
                                     ${!isCurrentAccountContent(comment) ? `<button type="button" ${comment.reportedByCurrentUser || state.supabaseReportedContentIds.includes(`comment:${comment.id}`) ? 'disabled' : `onclick="openContentReportModal('feedComment', '${escapeHTML(post.id)}', '${escapeHTML(comment.id)}')"`} class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${comment.reportedByCurrentUser || state.supabaseReportedContentIds.includes(`comment:${comment.id}`) ? 'cursor-default text-rose-600' : 'text-slate-500 hover:text-rose-600'}">
                                         <i class="fa-regular fa-flag" aria-hidden="true"></i>${comment.reportedByCurrentUser || state.supabaseReportedContentIds.includes(`comment:${comment.id}`) ? t('comment_reported') : t('comment_report')}
                                     </button>` : ''}
@@ -17281,7 +17380,7 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                             `).join('')}
                             <form onsubmit="addGroupComment(event, '${escapeHTML(group.id)}', '${escapeHTML(post.id)}')" class="flex items-center gap-2">
                                 <label class="sr-only" for="home-feed-comment-${escapeHTML(post.id)}">${t('group_comment_label')}</label>
-                                <input id="home-feed-comment-${escapeHTML(post.id)}" name="comment" maxlength="500" placeholder="${t('group_comment_placeholder')}" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-primary-400">
+                                <input id="home-feed-comment-${escapeHTML(post.id)}" name="comment" maxlength="500" data-comment-draft="${post.id}" value="${escapeHTML(loadDraft('comment', post.id))}" oninput="saveCommentDraft(this)" placeholder="${t('group_comment_placeholder')}" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-primary-400">
                                 <input type="hidden" name="gif" data-comment-gif-input>
                                 <div data-comment-gif-preview class="hidden"></div>
                                 ${renderCommentGifPicker(`home-feed-gif-${post.id}`)}
@@ -18045,8 +18144,8 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                                         <i class="fa-solid fa-chevron-down text-[10px] text-slate-400" aria-hidden="true"></i>
                                     </button>
                                 </div>
-                                <textarea id="group-post-text" name="text" required maxlength="900" rows="3" oninput="updateGroupPostCharacterCount(this)" placeholder="${t('group_post_placeholder')}" class="w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"></textarea>
-                                <p id="group-post-character-count" aria-live="polite" class="mt-1 text-right text-xs text-slate-500">0 / 900</p>
+                                <textarea id="group-post-text" name="text" required maxlength="700" rows="3" oninput="updateGroupPostCharacterCount(this)" placeholder="${t('group_post_placeholder')}" class="w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100">${escapeHTML(loadDraft('group-post', group.id) || '')}</textarea>
+                                <p id="group-post-character-count" aria-live="polite" class="mt-1 text-right text-xs text-slate-500">0 / 700</p>
                                 <div id="group-post-media-preview" class="mt-3">
                                     ${renderGroupPostMediaPreview()}
                                 </div>
@@ -18156,7 +18255,7 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                     ${postedInGroup ? `
                         <div class="mt-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
                             <span class="shrink-0">${t('home_feed_posted_in')}</span>
-                            <button type="button" onclick="openGroup('${escapeHTML(postedInGroup.id)}')" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                            <button type="button" data-stop-post-nav onclick="event.stopPropagation(); openGroup('${escapeHTML(postedInGroup.id)}')" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
                                 <img src="${escapeHTML(postedInGroup.avatar || postedInGroup.banner || '')}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover" loading="lazy">
                                 <span class="truncate">${escapeHTML(groupText(postedInGroup, 'name'))}</span>
                             </button>
@@ -18194,15 +18293,36 @@ ${organization ? renderHomeFeedOrganizationCard(organization, postedInGroup) : (
                     </div>
                     ${commentsVisible ? `
                         <div class="mt-4 space-y-3 border-t border-slate-100 pt-4" data-stop-post-nav>
-                            ${post.comments.map((comment, index) => `
+                            ${((post.comments || []).filter(c => !c.parentCommentId)).map((comment, index) => `
                                 <div class="rounded-xl bg-slate-50 px-3 py-2">
-                                    <span class="text-[11px] font-bold text-slate-800">${escapeHTML(comment.author)}</span>
+                                    <div class="flex items-center gap-2">
+                                        ${comment.authorPhoto ? `<img src="${escapeHTML(comment.authorPhoto)}" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy">` : `<span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user text-xs" aria-hidden="true"></i></span>`}
+                                        <span class="text-[11px] font-bold text-slate-800">${escapeHTML(comment.author)}</span>
+                                        <button type="button" data-stop-post-nav onclick="event.stopPropagation(); replyToComment('${escapeHTML(post.id)}', '${escapeHTML(comment.authorHandle || '')}', '${escapeHTML(comment.author)}', '${escapeHTML(comment.id)}')" class="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-primary-600 hover:bg-primary-50"><i class="fa-solid fa-reply"></i> ${typeof t === 'function' ? t('profile_post_reply') : 'Responder'}</button>
+                                    </div>
                                     ${renderFeedCommentContent(`group-comment-${post.id}-${comment.id || index}`, comment.text, 'mt-1 whitespace-pre-wrap text-xs text-slate-600')}
-                                </div>
+                                     ${(function(){
+                                         const replies = getCommentReplies(comment.id);
+                                         if (!replies.length) return '';
+                                         const expanded = Boolean(state.expandedCommentReplies[comment.id]);
+                                         return `
+                                             <button type="button" data-stop-post-nav onclick="event.stopPropagation(); toggleCommentReplies('${escapeHTML(comment.id)}')" class="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 hover:text-primary-600"><i class="fa-regular fa-comment-dots mr-1"></i>${expanded ? 'Ocultar' : 'Ver'} ${replies.length} respuesta(s)</button>
+                                             ${expanded ? replies.map(r => `
+                                                 <div class="ml-4 mt-2 rounded-xl bg-white border border-slate-100 px-3 py-2">
+                                                     <div class="flex items-center gap-2">
+                                                         ${r.authorPhoto ? `<img src="${escapeHTML(r.authorPhoto)}" alt="" class="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy">` : `<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user text-[10px]" aria-hidden="true"></i></span>`}
+                                                         <span class="text-[11px] font-bold text-slate-800">${escapeHTML(r.author || '')}</span>
+                                                         <button type="button" data-stop-post-nav onclick="event.stopPropagation(); replyToComment('${escapeHTML(post.id)}', '${escapeHTML(r.authorHandle || '')}', '${escapeHTML(r.author)}', '${escapeHTML(r.id)}')" class="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold text-primary-600 hover:bg-primary-50"><i class="fa-solid fa-reply"></i> ${typeof t === 'function' ? t('profile_post_reply') : 'Responder'}</button>
+                                                     </div>
+                                                     <p class="mt-1 break-words whitespace-pre-wrap text-xs text-slate-600">${escapeHTML(r.text || '')}</p>
+                                                 </div>
+                                             `).join('') : ''}
+                                         `;
+                                     })()}                                </div>
                             `).join('')}
                             <form onsubmit="addGroupComment(event, '${group.id}', '${post.id}')" class="flex items-center gap-2">
                                 <label class="sr-only" for="group-comment-${post.id}">${t('group_comment_label')}</label>
-                                <input id="group-comment-${post.id}" name="comment" maxlength="500" placeholder="${t('group_comment_placeholder')}" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-primary-400">
+                                <input id="group-comment-${post.id}" name="comment" maxlength="500" data-comment-draft="${post.id}" value="${escapeHTML(loadDraft('comment', post.id))}" oninput="saveCommentDraft(this)" placeholder="${t('group_comment_placeholder')}" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-primary-400">
                                 <input type="hidden" name="gif" data-comment-gif-input>
                                 <div data-comment-gif-preview class="hidden"></div>
                                 ${renderCommentGifPicker(`group-gif-${post.id}`)}
@@ -20442,7 +20562,7 @@ container.innerHTML = `
             const roleKey = state.currentUser.role === 'ngo' ? 'group_role_ngo' : 'group_role_member';
             const formData = new FormData(event.currentTarget);
             const rawText = String(formData.get('text') || '');
-            if (rawText.length > 900) {
+            if (rawText.length > 700) {
                 showToast(t('home_feed_post_character_limit_error'), 'info');
                 event.currentTarget.querySelector('#group-post-text')?.focus();
                 return;
@@ -20510,6 +20630,7 @@ container.innerHTML = `
             state.groupPostDispatchKind = 'announcement';
             state.groupPostDispatchPinned = false;
             renderApp();
+            clearDraft('group-post', groupId);
             showToast(t('group_post_success'), 'success');
         }
 
@@ -20611,14 +20732,16 @@ container.innerHTML = `
         }
 
         function updateGroupPostCharacterCount(textarea) {
-            const text = String(textarea.value || '').slice(0, 900);
+            const text = String(textarea.value || '').slice(0, 700);
             if (textarea.value !== text) textarea.value = text;
+            const groupId = textarea.closest('[data-group-id]')?.dataset.groupId || null;
+            saveDraft('group-post', groupId, text);
             const counter = document.getElementById('group-post-character-count');
             if (!counter) return;
-            counter.textContent = `${text.length} / 900`;
-            counter.classList.toggle('text-red-600', text.length >= 900);
-            counter.classList.toggle('text-amber-600', text.length >= 810 && text.length < 900);
-            counter.classList.toggle('text-slate-500', text.length < 810);
+            counter.textContent = `${text.length} / 700`;
+            counter.classList.toggle('text-red-600', text.length >= 700);
+            counter.classList.toggle('text-amber-600', text.length >= 630 && text.length < 700);
+            counter.classList.toggle('text-slate-500', text.length < 630);
         }
 
         function handleGroupPostImageChange(event) {
@@ -21097,6 +21220,39 @@ container.innerHTML = `
             preview.classList.add('hidden');
         }
 
+        function replyToComment(postId, handle, name, parentCommentId) {
+            const rawHandle = String(handle || '').replace(/^@/, '');
+            const mention = rawHandle ? `@${rawHandle} ` : (name ? `@${String(name)} ` : '');
+            if (!mention) return;
+            state.replyingToCommentId = parentCommentId || null;
+            const candidates = [
+                document.getElementById('home-feed-comment-' + String(postId)),
+                document.getElementById('group-comment-' + String(postId)),
+                ...Array.from(document.querySelectorAll(`input[name="comment"][data-comment-draft="${String(postId)}"]`))
+            ];
+            const input = candidates.find(Boolean);
+            if (!input) return;
+            input.focus();
+            if (!input.value) {
+                input.value = mention;
+                if (typeof input.oninput === 'function') input.oninput.call(input);
+                else input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        }
+
+        function toggleCommentReplies(commentId) {
+            state.expandedCommentReplies[commentId] = !state.expandedCommentReplies[commentId];
+            renderApp();
+        }
+
+        function getTopLevelComments(comments) {
+            return Array.isArray(comments) ? comments.filter(c => !c.parentCommentId) : [];
+        }
+
+        function getCommentReplies(commentId) {
+            return Array.isArray(state.commentReplies) && state.commentReplies[commentId] ? state.commentReplies[commentId] : (state.commentReplies && state.commentReplies[commentId]) || [];
+        }
+
         async function addGroupComment(event, groupId, postId) {
             event.preventDefault();
             const form = event.currentTarget;
@@ -21117,20 +21273,30 @@ container.innerHTML = `
                     if (!user || user.id !== state.currentUser.id) throw new Error('You must be signed in to comment.');
                     const { data, error } = await window.supabaseClient
                         .from('post_comments')
-                        .insert({ post_id: postId, author_id: user.id, content })
-                        .select('id, post_id, author_id, content, created_at')
+                        .insert({ post_id: postId, author_id: user.id, content, parent_comment_id: state.replyingToCommentId || null })
+                        .select('id, post_id, author_id, content, created_at, parent_comment_id')
                         .single();
                     if (error) throw error;
-                    supabasePost.comments.push({
+                    const newComment = {
                         id: data.id,
                         authorId: user.id,
                         author: state.currentUser.name,
                         authorPhoto: state.currentUser.avatar || '',
+                        authorHandle: state.currentUser.handle || '',
                         text: data.content,
-                        createdAt: Date.parse(data.created_at) || Date.now()
-                    });
+                        createdAt: Date.parse(data.created_at) || Date.now(),
+                        parentCommentId: data.parent_comment_id || null
+                    };
+                    if (newComment.parentCommentId) {
+                        if (!state.commentReplies[newComment.parentCommentId]) state.commentReplies[newComment.parentCommentId] = [];
+                        state.commentReplies[newComment.parentCommentId].push(newComment);
+                    } else {
+                        supabasePost.comments.push(newComment);
+                    }
+                    state.replyingToCommentId = null;
                     state.expandedGroupPostId = postId;
                     renderApp();
+                    clearDraft('comment', postId);
                 } catch (error) {
                     console.error('Unable to add a Community Feed comment.', error);
                     showToast(t('home_feed_action_error'), 'info');
@@ -21140,15 +21306,25 @@ container.innerHTML = `
             const group = state.groups.find(item => item.id === groupId);
             const post = findGroupPost(group, postId);
             if (!post) return;
-            post.comments.push({
+            const newComment = {
                 id: `feed_comment_${Date.now()}_${post.comments.length}`,
                 author: state.currentUser.name,
                 authorId: state.currentUser.id,
+                authorHandle: state.currentUser.handle || '',
                 text: content,
-                createdAt: Date.now()
-            });
+                createdAt: Date.now(),
+                parentCommentId: state.replyingToCommentId || null
+            };
+            if (newComment.parentCommentId) {
+                if (!state.commentReplies[newComment.parentCommentId]) state.commentReplies[newComment.parentCommentId] = [];
+                state.commentReplies[newComment.parentCommentId].push(newComment);
+            } else {
+                post.comments.push(newComment);
+            }
+            state.replyingToCommentId = null;
             state.expandedGroupPostId = postId;
             renderApp();
+            clearDraft('comment', postId);
             if (document.getElementById('home-feed-activity-modal')) renderHomeFeedActivityModal();
         }
 
@@ -24900,7 +25076,7 @@ container.innerHTML = `
             const groupBadge = group ? `
                 <div class="mb-3 flex min-w-0 items-center gap-2 text-[10px] text-slate-500">
                     <span class="shrink-0">${t('home_feed_posted_in')}</span>
-                    <button type="button" onclick="openGroup('${escapeHTML(group.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(group, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                    <button type="button" data-stop-post-nav onclick="event.stopPropagation(); openGroup('${escapeHTML(group.id)}')" aria-label="${currentLang === 'es' ? 'Abrir grupo' : 'Open group'} ${escapeHTML(groupText(group, 'name'))}" class="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-left font-bold text-primary-700 transition-colors hover:bg-primary-50 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
                         <img src="${escapeHTML(group.avatar || group.banner)}" alt="" aria-hidden="true" class="h-6 w-6 shrink-0 rounded-full border border-primary-100 bg-primary-50 object-cover" loading="lazy">
                         <span class="truncate">${escapeHTML(groupText(group, 'name'))}</span>
                     </button>
@@ -27357,11 +27533,14 @@ container.innerHTML = `
 
         // Initialize Application
         window.addEventListener('hashchange', syncPrimaryRouteFromHash);
+        window.addEventListener('visibilitychange', restoreDrafts);
+        window.addEventListener('focus', restoreDrafts);
         window.addEventListener('DOMContentLoaded', () => {
             document.documentElement.lang = currentLang;
             clearDemoData();
             syncPrimaryRouteFromHash();
             renderApp();
+            restoreDrafts();
             window.supabaseClient.auth.onAuthStateChange((event, session) => {
                 if (event === 'TOKEN_REFRESHED' && session?.user
                     && getAuthenticatedUserIdInState() === session.user.id) return;
