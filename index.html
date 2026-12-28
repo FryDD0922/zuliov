@@ -6375,10 +6375,15 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     || state.groups.some(g => [...(g.posts || []), ...(g.eventPosts || [])].some(p => String(p.id) === String(postId)))
                     || (state.profilePosts || []).some(p => String(p.id) === String(postId))
                     || (state.supabaseProfilePosts || []).some(p => String(p.id) === String(postId));
-                if (inMemory) {
-                    if (routeChanged) renderApp();
-                } else {
-                    loadSupabasePostById(postId).catch(error => console.error('Unable to load post by id.', error));
+                // Pinta inmediatamente la vista de detalle (esqueleto si aún no está en memoria),
+                // sin esperar la carga de grupos ni de otros datos globales.
+                renderApp();
+                if (!inMemory) {
+                    loadSupabasePostById(postId).then(() => {
+                        if (state.activePostId === postId && currentScreen === 'post') {
+                            renderApp();
+                        }
+                    }).catch(error => console.error('Unable to load post by id.', error));
                 }
                 return;
             }
@@ -13612,7 +13617,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 };
                 hydratePostComments(postItem, comments);
                 state.supabaseFeedPosts.unshift(postItem);
-                if (currentScreen === 'post') renderApp();
+                if (currentScreen === 'post' && state.activePostId === postId) renderApp();
             } catch (error) {
                 console.error('Unable to load post by id.', error);
             }
