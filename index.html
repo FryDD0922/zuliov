@@ -13295,6 +13295,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     seenFeedIds.add(key);
                     return true;
                 });
+                uniqueMapped.forEach(post => hydratePostComments(post, commentsByPost.get(post.id) || []));
                 state.supabaseFeedPosts = [...(state.supabaseFeedPosts || []), ...uniqueMapped];
                 if (typeof renderApp === 'function') renderApp();
             } catch (err) {
@@ -13577,7 +13578,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                 }
 
                 state.supabaseFeedPosts = state.supabaseFeedPosts.filter(item => String(item.id) !== String(postRow.id));
-                state.supabaseFeedPosts.unshift({
+                const postItem = {
                     id: postRow.id,
                     authorId: postRow.author_id,
                     organizationId: postRow.organization_id || null,
@@ -13595,7 +13596,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     groupId: postRow.group_id,
                     group: group,
                     groupName: group?.name || '',
-                    comments: Array.isArray(comments) ? comments : [],
+                    comments: [],
                     likes: Number(likes) || 0,
                     likedByCurrentUser: Boolean(likedByCurrentUser),
                     reportedByCurrentUser: false,
@@ -13608,7 +13609,9 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     dispatchKind: postRow.dispatch_kind,
                     dispatchTitle: postRow.dispatch_title,
                     dispatchPinned: postRow.dispatch_pinned === true
-                });
+                };
+                hydratePostComments(postItem, comments);
+                state.supabaseFeedPosts.unshift(postItem);
                 if (currentScreen === 'post') renderApp();
             } catch (error) {
                 console.error('Unable to load post by id.', error);
@@ -14826,7 +14829,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     const [likesResult, commentsResult] = await Promise.all([
                         window.supabaseClient.from('post_likes').select('post_id, user_id').in('post_id', postIds),
                         window.supabaseClient.from('post_comments')
-                            .select('id, post_id, author_id, content, created_at')
+                            .select('id, post_id, author_id, parent_comment_id, content, created_at')
                             .in('post_id', postIds)
                             .order('created_at', { ascending: true })
                     ]);
@@ -14872,7 +14875,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                         authorPhoto: author?.avatar_url || '',
                         text: comment.content,
                         createdAt: Date.parse(comment.created_at) || 0,
-                        isSupabaseComment: true
+                        isSupabaseComment: true,
+                        parentCommentId: comment.parent_comment_id || null
                     });
                     commentsByPost.set(comment.post_id, entries);
                 });
@@ -14907,14 +14911,14 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     ...alliedGroupIds,
                     ...followedGroupIds
                 ])];
-                state.supabaseFeedPosts = posts.map(row => {
+                const mappedPosts = posts.map(row => {
                     const author = profileById.get(row.author_id);
                     const org = row.organization_id ? organizationById.get(row.organization_id) : null;
                     const authorName = org?.name
                         || [author?.first_name, author?.last_name].filter(Boolean).join(' ')
                         || author?.username
                         || t('group_role_member');
-                    const postComments = commentsByPost.get(row.id) || [];
+                    const postComments = [];
                     const postLikes = likes.filter(like => like.post_id === row.id);
                     const group = postGroupById.get(row.group_id);
                     const mediaUrls = getHomeFeedPostMediaUrls(row.media_url, row.media_type);
@@ -14954,6 +14958,8 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                         dispatchPinned: row.dispatch_pinned === true
                     };
                 });
+                mappedPosts.forEach(post => hydratePostComments(post, commentsByPost.get(post.id) || []));
+                state.supabaseFeedPosts = mappedPosts;
                 state.supabaseFeedLoaded = true;
                 try {
                     const { data: managedGroups, error: managedGroupsError } = await window.supabaseClient
@@ -20899,31 +20905,74 @@ container.innerHTML = `
             if (document.getElementById('home-feed-activity-modal')) renderHomeFeedActivityModal();
         }
 
+        async function syncSupabasePostLikeFromServer(post) {
+            try {
+                const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
+                if (userError) throw userError;
+                if (!user || !post) return;
+                const [likeResult, countResult] = await Promise.all([
+                    window.supabaseClient.from('post_likes')
+                        .select('user_id')
+                        .eq('post_id', post.id)
+                        .eq('user_id', user.id),
+                    window.supabaseClient.from('post_likes')
+                        .select('id', { count: 'exact', head: true })
+                        .eq('post_id', post.id)
+                ]);
+                if (likeResult.error) throw likeResult.error;
+                if (countResult.error) throw countResult.error;
+                post.likedByCurrentUser = Boolean(likeResult.data && likeResult.data.length);
+                post.likes = Number(countResult.count) || 0;
+            } catch (error) {
+                console.error('Unable to sync post like from Supabase.', {
+                    code: error && error.code,
+                    message: error && error.message,
+                    details: error && error.details,
+                    hint: error && error.hint,
+                    error
+                });
+            }
+        }
+
         async function toggleSupabaseFeedPostLike(post) {
             try {
                 const { data: { user }, error: userError } = await window.supabaseClient.auth.getUser();
                 if (userError) throw userError;
                 if (!user || user.id !== state.currentUser.id) throw new Error('You must be signed in to like a post.');
                 if (post.likedByCurrentUser) {
-                    const { error } = await window.supabaseClient.from('post_likes')
+                    const { data: deletedRows, error } = await window.supabaseClient.from('post_likes')
                         .delete()
                         .eq('post_id', post.id)
-                        .eq('user_id', user.id);
+                        .eq('user_id', user.id)
+                        .select('user_id');
                     if (error) throw error;
-                    post.likes = Math.max(0, post.likes - 1);
-                    post.likedByCurrentUser = false;
+                    if (!deletedRows || !deletedRows.length) {
+                        post.likedByCurrentUser = false;
+                        post.likes = Math.max(0, (Number(post.likes) || 0) - 1);
+                        await syncSupabasePostLikeFromServer(post);
+                    } else {
+                        post.likedByCurrentUser = false;
+                        post.likes = Math.max(0, (Number(post.likes) || 0) - 1);
+                    }
                 } else {
                     const { error } = await window.supabaseClient.from('post_likes')
                         .insert({ post_id: post.id, user_id: user.id });
                     if (error) throw error;
-                    post.likes += 1;
                     post.likedByCurrentUser = true;
+                    post.likes = (Number(post.likes) || 0) + 1;
                 }
                 const prevY = window.scrollY;
                 renderApp();
                 requestAnimationFrame(() => window.scrollTo(0, prevY));
             } catch (error) {
-                console.error('Unable to update a Community Feed like.', error);
+                console.error('Unable to update a Community Feed like.', {
+                    code: error && error.code,
+                    message: error && error.message,
+                    details: error && error.details,
+                    hint: error && error.hint,
+                    error
+                });
+                await syncSupabasePostLikeFromServer(post);
                 showToast(t('home_feed_action_error'), 'info');
             }
         }
@@ -21250,6 +21299,32 @@ container.innerHTML = `
             requestAnimationFrame(() => window.scrollTo(0, prevY));
         }
 
+        function hydratePostComments(post, rows) {
+            if (!post) return;
+            const list = Array.isArray(rows) ? rows : [];
+            post.comments = [];
+            state.commentReplies = state.commentReplies || {};
+            const parentIds = new Set();
+            list.forEach(row => {
+                if (!row) return;
+                const parentId = row.parentCommentId || row.parent_comment_id || null;
+                if (parentId) parentIds.add(parentId);
+            });
+            parentIds.forEach(id => { state.commentReplies[id] = []; });
+            list.forEach(row => {
+                if (!row) return;
+                const parentId = row.parentCommentId || row.parent_comment_id || null;
+                const comment = Object.assign({}, row, { parentCommentId: parentId || null });
+                delete comment.parent_comment_id;
+                if (parentId) {
+                    if (!state.commentReplies[parentId]) state.commentReplies[parentId] = [];
+                    state.commentReplies[parentId].push(comment);
+                } else {
+                    post.comments.push(comment);
+                }
+            });
+        }
+
         function getTopLevelComments(comments) {
             return Array.isArray(comments) ? comments.filter(c => !c.parentCommentId) : [];
         }
@@ -21292,12 +21367,10 @@ container.innerHTML = `
                         createdAt: Date.parse(data.created_at) || Date.now(),
                         parentCommentId: data.parent_comment_id || null
                     };
-                    if (newComment.parentCommentId) {
-                        if (!state.commentReplies[newComment.parentCommentId]) state.commentReplies[newComment.parentCommentId] = [];
-                        state.commentReplies[newComment.parentCommentId].push(newComment);
-                    } else {
-                        supabasePost.comments.push(newComment);
-                    }
+                    const parentReplies = newComment.parentCommentId
+                        ? (state.commentReplies[newComment.parentCommentId] || [])
+                        : [];
+                    hydratePostComments(supabasePost, [...supabasePost.comments, ...parentReplies, newComment]);
                     state.replyingToCommentId = null;
                     state.expandedGroupPostId = postId;
                     renderApp();
@@ -21320,12 +21393,10 @@ container.innerHTML = `
                 createdAt: Date.now(),
                 parentCommentId: state.replyingToCommentId || null
             };
-            if (newComment.parentCommentId) {
-                if (!state.commentReplies[newComment.parentCommentId]) state.commentReplies[newComment.parentCommentId] = [];
-                state.commentReplies[newComment.parentCommentId].push(newComment);
-            } else {
-                post.comments.push(newComment);
-            }
+            const parentReplies = newComment.parentCommentId
+                ? (state.commentReplies[newComment.parentCommentId] || [])
+                : [];
+            hydratePostComments(post, [...post.comments, ...parentReplies, newComment]);
             state.replyingToCommentId = null;
             state.expandedGroupPostId = postId;
             renderApp();
@@ -24921,7 +24992,7 @@ container.innerHTML = `
                 const postIds = rows.map(row => row.id);
                 const commentsResult = postIds.length
                     ? await window.supabaseClient.from('post_comments')
-                        .select('id, post_id, author_id, content, created_at')
+                        .select('id, post_id, author_id, parent_comment_id, content, created_at')
                         .in('post_id', postIds)
                         .order('created_at', { ascending: true })
                     : { data: [], error: null };
@@ -24948,7 +25019,8 @@ container.innerHTML = `
                         avatar: author?.avatar_url || '',
                         text: comment.content,
                         createdAt: Date.parse(comment.created_at) || 0,
-                        isSupabaseComment: true
+                        isSupabaseComment: true,
+                        parentCommentId: comment.parent_comment_id || null
                     });
                     commentsByPostId.set(comment.post_id, comments);
                 });
@@ -24966,7 +25038,7 @@ container.innerHTML = `
                         ? normalizeGroupHandle(author.username)
                         : publicProfile?.handle || state.currentUser?.handle || '';
                     post.avatar = author?.avatar_url || publicProfile?.avatar || state.currentUser?.avatar || '';
-                    post.comments = commentsByPostId.get(row.id) || [];
+                    hydratePostComments(post, commentsByPostId.get(row.id) || []);
                     return [post.id, post];
                 }));
                 state.supabaseProfilePosts.forEach(post => postsById.set(post.id, post));
