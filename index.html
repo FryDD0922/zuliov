@@ -13617,7 +13617,6 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
 
 
         function renderPostDetail(canvas) {
-            window.scrollTo({ top: 0, behavior: 'instant' });
             const postId = state.activePostId;
             const post = (state.supabaseFeedPosts || []).find(p => String(p.id) === String(postId))
                 || (state.groups || []).flatMap(g => [...(g.posts || []), ...(g.eventPosts || [])]).find(p => String(p.id) === String(postId))
@@ -20894,7 +20893,9 @@ container.innerHTML = `
             post.likes = Math.max(0, (Number(post.likes) || 0) + (post.likedByCurrentUser ? 1 : -1));
             if (post.likedByCurrentUser) post.likedAt = Date.now();
             else delete post.likedAt;
+            const prevY = window.scrollY;
             renderApp();
+            requestAnimationFrame(() => window.scrollTo(0, prevY));
             if (document.getElementById('home-feed-activity-modal')) renderHomeFeedActivityModal();
         }
 
@@ -20918,7 +20919,9 @@ container.innerHTML = `
                     post.likes += 1;
                     post.likedByCurrentUser = true;
                 }
+                const prevY = window.scrollY;
                 renderApp();
+                requestAnimationFrame(() => window.scrollTo(0, prevY));
             } catch (error) {
                 console.error('Unable to update a Community Feed like.', error);
                 showToast(t('home_feed_action_error'), 'info');
@@ -21241,8 +21244,10 @@ container.innerHTML = `
         }
 
         function toggleCommentReplies(commentId) {
+            const prevY = window.scrollY;
             state.expandedCommentReplies[commentId] = !state.expandedCommentReplies[commentId];
             renderApp();
+            requestAnimationFrame(() => window.scrollTo(0, prevY));
         }
 
         function getTopLevelComments(comments) {
