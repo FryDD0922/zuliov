@@ -13646,7 +13646,7 @@ if (typeof countryFlagMarkup === 'function') window.ZULIOV_COUNTRY_HELPERS.flag 
                     </button>
                     <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-subtle">
                         <div class="px-4 pt-4 sm:px-5">
-                            ${organization ? (typeof renderHomeFeedOrganizationCard === 'function' ? renderHomeFeedOrganizationCard(organization, group) : '') : ''}
+                            ${organization ? `<span data-stop-post-nav onclick="event.stopPropagation(); openNGOProfile('${escapeHTML(organization.id)}')" class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-700 hover:bg-primary-50/50"><i class="fa-solid fa-building mr-1"></i>${escapeHTML(organization.name || '')}</span>` : ''}
                             ${group ? `<span data-stop-post-nav onclick="event.stopPropagation(); openGroup('${escapeHTML(group.id)}')" class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-700 hover:bg-primary-50/50"><i class="fa-solid fa-users mr-1"></i>${escapeHTML(groupText(group, 'name') || group.name || '')}</span>` : ''}
                             <div class="flex items-center gap-3">
                                 ${authorPhoto ? `<img src="${escapeHTML(authorPhoto)}" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" loading="lazy">` : `<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-50 text-slate-500"><i class="fa-solid fa-user"></i></span>`}
